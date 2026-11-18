@@ -150,6 +150,14 @@
   .switch.on .dot{left:20px;}
 
   .recent-list{background:var(--paper-raised);border:1px solid var(--line);}
+  .entry-row{display:grid;grid-template-columns:46px 100px 1fr 130px 78px;gap:12px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);font-size:13px;}
+  .entry-head{background:rgba(28,43,57,0.06);font-weight:600;font-size:12px;color:var(--slate);text-transform:uppercase;letter-spacing:.04em;}
+  .entry-foot{font-weight:700;border-top:2px solid var(--line);border-bottom:none;background:rgba(28,43,57,0.04);}
+  .entry-no{color:var(--slate);font-family:'IBM Plex Mono',monospace;}
+  .entry-date{font-family:'IBM Plex Mono',monospace;white-space:nowrap;}
+  .entry-desc small{display:block;color:var(--slate);font-size:12px;margin-top:2px;}
+  .entry-amt{text-align:right;white-space:nowrap;}
+  @media(max-width:640px){.entry-row{grid-template-columns:30px 82px 1fr 92px 62px;gap:8px;padding:10px 10px;font-size:12px;}}
   .recent-item{display:flex;justify-content:space-between;padding:11px 18px;border-bottom:1px solid var(--line);font-size:13px;}
   .recent-item:last-child{border-bottom:none;}
   .recent-item .desc{color:var(--ink-soft);}
@@ -615,8 +623,22 @@
         </div>
       </div>
 
-      <h2 class="section-title">Entries this session</h2>
-      <div class="recent-list" id="sessionList">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+        <h2 class="section-title" id="entriesTitle" style="margin-bottom:0;">Your entries</h2>
+        <div class="f" style="min-width:190px;">
+          <label for="entrySort" style="font-size:12px;">Order</label>
+          <select id="entrySort" onchange="entrySortOrder = this.value; renderSession();">
+            <option value="oldest">Date, oldest first</option>
+            <option value="newest">Date, newest first</option>
+          </select>
+        </div>
+      </div>
+      <div class="today-grid" style="grid-template-columns:repeat(3,1fr);margin:14px 0 12px;">
+        <div class="stat"><div class="label">Total money in</div><div class="val pos" id="entTotIn">£0.00</div></div>
+        <div class="stat"><div class="label">Total money out</div><div class="val neg" id="entTotOut">£0.00</div></div>
+        <div class="stat"><div class="label">Net (in minus out)</div><div class="val" id="entTotNet">£0.00</div></div>
+      </div>
+      <div class="recent-list" id="sessionList" style="margin-top:12px;">
         <div class="recent-item"><span class="desc" style="color:#5B6670;">No entries added yet — new transactions appear here.</span></div>
       </div>
     </div>
@@ -2414,22 +2436,45 @@
     saveState();
     if(!silent) showToast('Entry removed and forecast updated.');
   }
+  var entrySortOrder = 'oldest';
+  function fmtDateUK(iso){
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+  }
   function renderSession(){
     const list = document.getElementById('sessionList');
+    const title = document.getElementById('entriesTitle');
+    if(title) title.textContent = sessionEntries.length ? 'Your entries (' + sessionEntries.length + ')' : 'Your entries';
+    let cin = 0, cout = 0;
+    sessionEntries.forEach(e => { const c = Math.round(e.amount * 100); if(e.type === 'in') cin += c; else cout += c; });
+    const setT = (id, t) => { const el = document.getElementById(id); if(el) el.textContent = t; };
+    setT('entTotIn', '+' + fmtExact(cin / 100));
+    setT('entTotOut', '−' + fmtExact(cout / 100));
+    setT('entTotNet', money2((cin - cout) / 100));
     if(sessionEntries.length === 0){
-      list.innerHTML = '<div class="recent-item"><span class="desc" style="color:#5B6670;">No entries added yet — new transactions appear here.</span></div>';
+      list.innerHTML = '<div class="recent-item"><span class="desc" style="color:#5B6670;">No entries added yet. New transactions appear here.</span></div>';
       return;
     }
-    list.innerHTML = sessionEntries.map(e => `
-      <div class="recent-item editable">
-        <span class="desc">${escapeHtml(e.desc)}${e.category ? ' · ' + escapeHtml(categoryLabel(e.category, e.categoryOther)) : ''}${e.date ? ' · ' + e.date : ''}</span>
-        <span class="amt ${e.type}">${e.type==='in'?'+':'−'}${fmtExact(e.amount)}</span>
+    const today = todayISO();
+    const rows = sessionEntries.slice().sort((x, y) => {
+      const dx = x.date || today, dy = y.date || today;
+      if(dx !== dy) return dx < dy ? -1 : 1;
+      return (Number(x.id) || 0) - (Number(y.id) || 0);
+    });
+    if(entrySortOrder === 'newest') rows.reverse();
+    list.innerHTML = '<div class="entry-row entry-head"><span>#</span><span>Date</span><span>Description</span><span class="entry-amt">Amount</span><span></span></div>' +
+      rows.map((e, i) => `
+      <div class="entry-row">
+        <span class="entry-no">${i + 1}</span>
+        <span class="entry-date">${fmtDateUK(e.date || today)}</span>
+        <span class="entry-desc">${escapeHtml(e.desc)}${e.category ? '<small>' + escapeHtml(categoryLabel(e.category, e.categoryOther)) + '</small>' : ''}</span>
+        <span class="entry-amt amt ${e.type}">${e.type === 'in' ? '+' : '−'}${fmtExact(e.amount)}</span>
         <span class="row-actions">
           <button type="button" class="row-btn" onclick="editSessionEntry('${e.id}')" title="Edit this entry">✎</button>
           <button type="button" class="row-btn" onclick="deleteSessionEntry('${e.id}')" title="Delete this entry">✕</button>
         </span>
-      </div>
-    `).join('');
+      </div>`).join('') +
+      '<div class="entry-row entry-foot"><span></span><span></span><span>Total (money in minus money out)</span><span class="entry-amt">' + money2((cin - cout) / 100) + '</span><span></span></div>';
   }
 
   // ---- Export to Excel ----
