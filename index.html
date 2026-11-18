@@ -90,6 +90,16 @@
   input:focus,select:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:var(--teal);}
 
   .cat-other{width:100%;}
+  .stmt-table{border-collapse:collapse;width:100%;font-size:14px;}
+  .stmt-table th,.stmt-table td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;}
+  .stmt-table th:first-child,.stmt-table td:first-child{text-align:left;position:sticky;left:0;background:var(--paper-raised);}
+  .stmt-table thead th{background:#1C2B39;color:#fff;font-weight:600;}
+  .stmt-table tr.sec td{background:var(--teal-bg);font-weight:700;text-align:left;}
+  .stmt-table tr.tot td,.stmt-table tr.net td{font-weight:700;}
+  .stmt-table tr.bal td{font-weight:700;background:#F6F3EC;border-top:2px solid var(--line);}
+  .stmt-table tr.status td{color:var(--slate);font-size:12px;}
+  .stmt-table tr.note td{color:var(--slate);font-style:italic;text-align:left;}
+  .stmt-table td.neg{color:var(--brick);}
   .today-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
   .today-list{margin:10px 0 4px;}
   .today-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
@@ -388,6 +398,7 @@
   <div class="sidebar">
     <div class="brand">flow<span>sight</span></div>
     <div class="nav-item active" data-view="dashboard"><span class="nav-icon">📊</span> Dashboard</div>
+    <div class="nav-item" data-view="statements"><span class="nav-icon">📅</span> Statements</div>
     <div class="nav-item" data-view="upload"><span class="nav-icon">🧾</span> Upload bill</div>
     <div class="nav-item" data-view="input"><span class="nav-icon">✏️</span> Add transaction</div>
     <div class="nav-item" data-view="insights"><span class="nav-icon">💡</span> AI insights</div>
@@ -407,6 +418,7 @@
         <h1>Dashboard</h1>
         <p class="sub">Week commencing 29 Jun 2026</p>
         <button class="btn secondary" style="margin-top:14px;" onclick="exportToExcel()">⬇ Download data (Excel)</button>
+        <button class="btn secondary" style="margin-top:14px;margin-left:8px;" onclick="openView('statements')">📅 Monthly statement</button>
       </div>
 
       <div class="hero">
@@ -524,10 +536,10 @@
       </div>
 
       <div class="dropzone" id="dropzone">
-        <input type="file" id="billFileInput" accept="image/*,.pdf">
+        <input type="file" id="billFileInput" accept="image/*,.pdf,.xlsx,.xls,.xlsm,.csv">
         <div class="dz-icon">[⇧]</div>
         <div class="dz-title">Drop a bill here, or click to choose a file</div>
-        <div class="dz-sub">JPG, PNG or PDF. The text is read in your browser (needs internet the first time to load the reader).</div>
+        <div class="dz-sub">PDF, photo (JPG, PNG) or Excel (.xlsx, .xls, .csv). The file is read in your browser (needs internet the first time to load the reader).</div>
         <div class="dz-sub" style="margin-top:8px;"><a href="#" onclick="event.stopPropagation();loadDemoBill();return false;" style="color:var(--teal);">Or try a demo bill</a></div>
       </div>
 
@@ -610,6 +622,41 @@
     </div>
 
     <!-- AI INSIGHTS -->
+    <div class="view" id="view-statements" style="display:none;">
+      <div class="page-head">
+        <p class="eyebrow">Reports</p>
+        <h1>Cash flow statement</h1>
+        <p class="sub">Money in and out by month, with opening and closing balances. It uses the scenario selected on your Dashboard.</p>
+      </div>
+      <div class="form-card">
+        <div class="today-open" style="margin-top:0;">
+          <div class="f"><label for="stmtFrom">From month</label><input type="month" id="stmtFrom" placeholder="YYYY-MM" onchange="renderStatement()"></div>
+          <div class="f"><label for="stmtTo">To month</label><input type="month" id="stmtTo" placeholder="YYYY-MM" onchange="renderStatement()"></div>
+        </div>
+        <div class="field-error" id="stmtError" style="display:block;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px;">
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="setStatementPeriod('this-month')">This month</button>
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="setStatementPeriod('last-3')">Last 3 months</button>
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="setStatementPeriod('next-3')">Next 3 months</button>
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="setStatementPeriod('year')">This year</button>
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="setStatementPeriod('all')">All my entries</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <button class="btn" onclick="downloadStatementExcel()">⬇ Download Excel</button>
+          <button class="btn" onclick="downloadStatementPdf()">⬇ Download PDF</button>
+          <span class="hint" id="stmtPeriodLabel" style="margin:0;"></span>
+        </div>
+      </div>
+      <div class="today-grid" style="margin-top:18px;">
+        <div class="stat"><div class="label">Opening balance</div><div class="val" id="stmtOpen">£0.00</div></div>
+        <div class="stat"><div class="label">Money in</div><div class="val pos" id="stmtIn">£0.00</div></div>
+        <div class="stat"><div class="label">Money out</div><div class="val neg" id="stmtOut">£0.00</div></div>
+        <div class="stat"><div class="label">Closing balance</div><div class="val" id="stmtClose">£0.00</div></div>
+      </div>
+      <div class="chart-section"><h2 class="section-title">Month by month</h2><div id="stmtChart"></div></div>
+      <div class="chart-section"><h2 class="section-title">Statement</h2><div id="stmtTable" style="overflow-x:auto;"></div><div class="hint" id="stmtNote" style="margin-top:10px;"></div></div>
+    </div>
+
     <div class="view" id="view-insights" style="display:none;">
       <div class="page-head">
         <p class="eyebrow">Forecast intelligence</p>
@@ -669,6 +716,29 @@
         </div>
       </div>
 
+      <div class="form-card" id="passwordCard" style="display:none;">
+        <h2 class="section-title" style="margin-bottom:18px;">Change password</h2>
+        <div class="form-row">
+          <label for="cpCurrent">Current password</label>
+          <input type="password" id="cpCurrent" autocomplete="current-password">
+          <div class="field-error" id="cpCurrentError"></div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="cpNew">New password</label>
+            <input type="password" id="cpNew" autocomplete="new-password">
+            <div class="field-error" id="cpNewError"></div>
+          </div>
+          <div class="form-row">
+            <label for="cpConfirm">Confirm new password</label>
+            <input type="password" id="cpConfirm" autocomplete="new-password">
+            <div class="field-error" id="cpConfirmError"></div>
+          </div>
+        </div>
+        <div class="hint" style="margin-bottom:12px;">Use 8 or more characters. Please don't reuse a password from anywhere else.</div>
+        <button class="btn secondary" onclick="changePassword()">Change password</button>
+      </div>
+
       <div class="form-card">
         <h2 class="section-title" style="margin-bottom:4px;">Forecast preferences</h2>
         <div class="toggle-row">
@@ -713,6 +783,9 @@
   // Opening the page with ?api=<address> overrides this line.
   // ------------------------------------------------------------------
   window.FLOWSIGHT_API = 'https://flowsight-backend-wxbg.onrender.com';
+  // Optional: how participants can reach you if they forget their password, for example 'email me at ...'.
+  // Leave empty to show a general message. This page is public, so only add contact details you are happy to share.
+  window.FLOWSIGHT_CONTACT = '';
 </script>
 <script>
   // ==================================================================
@@ -841,7 +914,7 @@
   });
 
   document.getElementById('forgotRequestBtn').addEventListener('click', () => {
-    if(API_MODE){ setAuthError('forgotRequestError', 'Password reset is not available yet. Please contact the person running the study.'); return; }
+    if(API_MODE){ setAuthError('forgotRequestError', 'To reset your password, please contact the person running the study' + (window.FLOWSIGHT_CONTACT ? ' (' + window.FLOWSIGHT_CONTACT + ')' : '') + '. They will give you a temporary password, which you can change under Settings after signing in.'); return; }
     const method = currentMethod.forgot;
     const rawId = document.getElementById('forgotId').value.trim();
     const id = normaliseId(rawId);
@@ -1092,6 +1165,8 @@
     finishRecompute();
   }
   function finishRecompute(){
+    const sv = document.getElementById('view-statements');
+    if(sv && sv.style.display !== 'none') setTimeout(renderStatement, 0);
     hasData = adjustedEntryCount > 0;
 
     const note = document.getElementById('adjNote');
@@ -1457,12 +1532,86 @@
     const t = scanStatus.querySelector('.st-text'), s = scanStatus.querySelector('.st-sub');
     if(t) t.textContent = title; if(s) s.textContent = sub || '';
   }
-  async function ocrSource(src, label){
+  // ---- Photo preparation: find the paper, enlarge it and boost the contrast before reading ----
+  function grayFromRGBA(data){
+    const g = new Uint8ClampedArray(data.length / 4);
+    for(let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    return g;
+  }
+  // Returns the box around a bright page on a darker background, or null when the picture is not like that.
+  function receiptCropBox(gray, w, h){
+    const sample = [];
+    for(let i = 0; i < gray.length; i += 7) sample.push(gray[i]);
+    sample.sort((a, b) => a - b);
+    const lo = sample[Math.floor(sample.length * 0.05)], hi = sample[Math.floor(sample.length * 0.95)];
+    if(hi - lo < 60) return null;
+    const thr = (lo + hi) / 2;
+    const col = new Uint32Array(w), row = new Uint32Array(h);
+    for(let y = 0; y < h; y++) for(let x = 0; x < w; x++) if(gray[y * w + x] > thr){ col[x]++; row[y]++; }
+    const cMin = h * 0.15, rMin = w * 0.15;
+    let x0 = 0, x1 = w - 1, y0 = 0, y1 = h - 1;
+    while(x0 < x1 && col[x0] < cMin) x0++;
+    while(x1 > x0 && col[x1] < cMin) x1--;
+    while(y0 < y1 && row[y0] < rMin) y0++;
+    while(y1 > y0 && row[y1] < rMin) y1--;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, area = (bw * bh) / (w * h);
+    if(area < 0.2 || area > 0.92) return null;
+    const mx = Math.round(bw * 0.01), my = Math.round(bh * 0.005);
+    return {x: x0 + mx, y: y0 + my, w: bw - 2 * mx, h: bh - 2 * my};
+  }
+  function stretchGray(gray){
+    const s = [];
+    for(let i = 0; i < gray.length; i += 5) s.push(gray[i]);
+    s.sort((a, b) => a - b);
+    const lo = s[Math.floor(s.length * 0.02)], hi = s[Math.floor(s.length * 0.98)], span = Math.max(1, hi - lo);
+    const out = new Uint8ClampedArray(gray.length);
+    for(let i = 0; i < gray.length; i++) out[i] = (gray[i] - lo) * 255 / span;
+    return out;
+  }
+  async function prepareImageForOcr(file){
+    let bmp;
+    try { bmp = await createImageBitmap(file, {imageOrientation: 'from-image'}); }
+    catch(e){
+      bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
+    }
+    const sw = bmp.width, sh = bmp.height;
+    const f = Math.min(1, 1200 / Math.max(sw, sh));
+    const c0 = document.createElement('canvas'); c0.width = Math.max(1, Math.round(sw * f)); c0.height = Math.max(1, Math.round(sh * f));
+    const x0 = c0.getContext('2d'); x0.drawImage(bmp, 0, 0, c0.width, c0.height);
+    const box = receiptCropBox(grayFromRGBA(x0.getImageData(0, 0, c0.width, c0.height).data), c0.width, c0.height);
+    const sx = box ? box.x / f : 0, sy = box ? box.y / f : 0, cw = box ? box.w / f : sw, ch = box ? box.h / f : sh;
+    const longest = Math.max(cw, ch);
+    let scale = Math.min(Math.max(2600 / longest, 1), 4);
+    if(longest > 3600) scale = 3600 / longest;
+    const out = document.createElement('canvas'); out.width = Math.round(cw * scale); out.height = Math.round(ch * scale);
+    const ctx = out.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, sx, sy, cw, ch, 0, 0, out.width, out.height);
+    const id = ctx.getImageData(0, 0, out.width, out.height);
+    const g = stretchGray(grayFromRGBA(id.data));
+    for(let i = 0, p = 0; i < g.length; i++, p += 4){ id.data[p] = id.data[p + 1] = id.data[p + 2] = g[i]; id.data[p + 3] = 255; }
+    ctx.putImageData(id, 0, 0);
+    return out;
+  }
+  async function ocrSource(src, label, isPhoto){
     await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js');
-    const res = await Tesseract.recognize(src, 'eng', {
-      logger: m => { if(m.status === 'recognizing text') setScan('Reading ' + label + '…', Math.round(m.progress * 100) + '% done'); }
-    });
-    return res.data.text || '';
+    let image = src;
+    if(isPhoto){
+      setScan('Preparing the photo…', 'Cropping, enlarging and sharpening');
+      try { image = await prepareImageForOcr(src); } catch(e){ image = src; }
+    }
+    const logger = m => { if(m.status === 'recognizing text') setScan('Reading ' + label + '…', Math.round(m.progress * 100) + '% done'); };
+    try {
+      const worker = await Tesseract.createWorker('eng', 1, {logger: logger});
+      try {
+        // One block of text keeps each item on the same row as its price.
+        await worker.setParameters({tessedit_pageseg_mode: '6', preserve_interword_spaces: '1'});
+        const res = await worker.recognize(image);
+        return res.data.text || '';
+      } finally { await worker.terminate(); }
+    } catch(e){
+      const res = await Tesseract.recognize(image, 'eng', {logger: logger});
+      return res.data.text || '';
+    }
   }
   function groupPdfLines(items){
     const rows = [];
@@ -1513,15 +1662,64 @@
   async function readBillFile(file){
     const name = (file.name || '').toLowerCase();
     if(file.type === 'application/pdf' || name.endsWith('.pdf')) return readPdf(file);
-    if((file.type || '').startsWith('image/')) return ocrSource(file, 'image');
-    throw new Error('Unsupported file type. Use a PDF, JPG or PNG.');
+    if((file.type || '').startsWith('image/')) return ocrSource(file, 'image', true);
+    if(/\.(xlsx|xls|xlsm|csv)$/.test(name) || /spreadsheet|ms-excel|text\/csv/.test(file.type || '')) return readSpreadsheet(file);
+    throw new Error('Unsupported file type. Use a PDF, photo (JPG or PNG) or Excel file (.xlsx, .xls or .csv).');
+  }
+
+  // Excel and CSV bills. Finds the item and amount columns when the sheet has a header row, otherwise reads every row as text.
+  function sheetCellText(v){
+    if(v === null || v === undefined || v === '') return '';
+    if(Object.prototype.toString.call(v) === '[object Date]') return String(v.getDate()).padStart(2, '0') + '/' + String(v.getMonth() + 1).padStart(2, '0') + '/' + v.getFullYear();
+    if(typeof v === 'number') return v.toFixed(2);
+    return String(v).replace(/\s+/g, ' ').trim();
+  }
+  function sheetRowsToText(rows){
+    const cells = rows.slice(0, 2000).map(r => r.map(sheetCellText));
+    const isDesc = c => /^(description|item|items|product|products|details|particulars|name|service|goods)\b/i.test(c);
+    const isAmt = c => /(line total|amount|total|value|cost|price|charge|net)\b/i.test(c);
+    let headerIdx = -1, descCol = -1, amtCol = -1;
+    for(let i = 0; i < Math.min(cells.length, 40) && headerIdx < 0; i++){
+      const d = cells[i].findIndex(isDesc);
+      if(d < 0) continue;
+      let a = cells[i].findIndex((c, j) => j !== d && /(line total|amount)\b/i.test(c));
+      if(a < 0) a = cells[i].findIndex((c, j) => j !== d && isAmt(c));
+      if(a >= 0){ headerIdx = i; descCol = d; amtCol = a; }
+    }
+    const lines = [];
+    cells.forEach((r, i) => {
+      if(headerIdx >= 0 && i > headerIdx){
+        const desc = r[descCol] || '', amt = r[amtCol] || '';
+        if(desc && /\d/.test(amt)){ lines.push(desc + '  ' + amt); return; }
+        const rest = r.filter(Boolean).join('  ');   // totals, VAT and notes written in other columns
+        if(rest) lines.push(rest);
+        return;
+      }
+      const line = r.filter(Boolean).join('  ');
+      if(line) lines.push(line);
+    });
+    return lines.join('\n');
+  }
+  async function readSpreadsheet(file){
+    setScan('Reading spreadsheet…', 'Opening the file');
+    if(typeof XLSX === 'undefined') await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    let wb;
+    try { wb = XLSX.read(await file.arrayBuffer(), {type: 'array', cellDates: true}); }
+    catch(e){ throw new Error('That file could not be opened as a spreadsheet. Check it is a valid .xlsx, .xls or .csv file.'); }
+    for(const name of wb.SheetNames){
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, raw: true, defval: ''});
+      const text = sheetRowsToText(rows);
+      if(text.replace(/\s/g, '').length >= 5) return text;
+    }
+    throw new Error('The spreadsheet looks empty. Check the file has the items and amounts on the first sheet.');
   }
 
   const MONTHS = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
   function findBillDate(lines){
     const pats = [
       {re: /(\d{4})-(\d{2})-(\d{2})/, f: m => [m[1], m[2], m[3]]},
-      {re: /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/, f: m => [m[3], m[2], m[1]]},
+      {re: /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?!\d)/, f: m => [m[3], m[2], m[1]]},
+      {re: /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2})(?!\d)/, f: m => [2000 + (+m[3]), m[2], m[1]]},
       {re: /(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})/, f: m => { const mo = MONTHS[m[2].slice(0,4).toLowerCase()] || MONTHS[m[2].slice(0,3).toLowerCase()]; return mo ? [m[3], mo, m[1]] : null; }}
     ];
     const tryLine = l => {
@@ -1534,6 +1732,7 @@
       return null;
     };
     for(const l of lines){ const k = l.search(/\bdue\b|pay(ment)? by/i); if(k >= 0){ const d = tryLine(l.slice(k)); if(d) return d; } }
+    for(const l of lines) if(/\d{1,2}:\d{2}/.test(l)){ const d = tryLine(l); if(d) return d; }   // receipts print the date with the time
     for(const l of lines) if(/date/i.test(l)){ const d = tryLine(l); if(d) return d; }
     for(const l of lines){ const d = tryLine(l); if(d) return d; }
     return null;
@@ -1548,46 +1747,88 @@
     if(/\b(delivery|carriage|postage|shipping|rental|hire|fee|charge)\b/.test(d)) return {category:'Other expense', other: desc.slice(0, 60)};
     return {category:'Wholesaler / stock payment'};
   }
+  function cleanItemText(s){
+    let d = s.replace(/[£$€]/g, ' ').replace(/\s+/g, ' ').trim();
+    for(let i = 0; i < 5; i++){
+      const before = d;
+      d = d.replace(/(\s+[\d.,]+%?)+\s*$/, '').replace(/\s+\d+\s*[xX@]\s*$/, '').replace(/[\s:;,@*+\-.|]+$/, '').replace(/\s+[xX]$/, '');
+      if(d === before) break;
+    }
+    return d.replace(/^\s*\d+\s*[xX]?\s+(?=[A-Za-z])/, '').replace(/^[\s\-*+.|:;]+/, '').trim();
+  }
+  function tidyCase(s){
+    const letters = s.replace(/[^A-Za-z]/g, '');
+    if(letters.length < 4 || letters !== letters.toUpperCase()) return s;
+    return s.toLowerCase().replace(/(^|[\s\/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  }
   function parseBillText(text){
     const lines = text.split(/\r?\n/).map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
     const AMT = /(?:£|GBP ?)?(-?\d{1,3}(?:,\d{3})+\.\d{2}|-?\d+\.\d{2})(?!\d)/g;
     const num = s => parseFloat(String(s).replace(/,/g, ''));
-    let vendor = '';
-    const skipVendor = /invoice|bill\b|statement|receipt|tax|date|page|tel|www|@|vat|registered|company|account|^\d/i;
-    for(const l of lines.slice(0, 12)){
-      if(/[A-Za-z]{3}/.test(l) && !skipVendor.test(l) && l.length <= 60){ vendor = l.replace(/\s+/g, ' '); break; }
+    const receiptLike = /change due|pin verified|auth code|merchant\s*[:#]|contactless|clubcard|mastercard|visa\b|debit|tendered|card sale/i.test(text);
+    let vendor = '', vendorIdx = -1;
+    const skipVendor = /invoice|bill\b|statement|receipt|tax|date|page|tel|www|@|vat|registered|company|account|^\d|^(description|item|items|amount|qty|quantity|price|product|unit)\b/i;
+    for(let i = 0; i < Math.min(lines.length, 12); i++){
+      const l = lines[i];
+      if(/[A-Za-z]{3}/.test(l) && !skipVendor.test(l) && !/\d+\.\d{2}/.test(l) && l.length <= 60){
+        vendor = tidyCase(l.replace(/\s+/g, ' ').replace(/^(supplier|vendor|from|company)\s*[:\-]?\s*/i, '')); vendorIdx = i; break;
+      }
     }
-    const items = []; let total = null, strongTotal = null; const seenVat = [];
-    lines.forEach(l => {
+    const items = [], orphans = [];
+    let total = null, strongTotal = null, sawTotal = false, pending = null;
+    const seenVat = [];
+    const looksLikeItem = d => {
+      const letters = (d.match(/[A-Za-z]/g) || []).length;
+      return letters >= 4 && letters / d.replace(/\s/g, '').length >= 0.6 &&
+        !/^(tel|phone|fax|www|vat|invoice|date|page|thank|how did|visit|tell us|points|clubcard|total|merchant|auth|aid|pan|start|number|cardholder|change|statement|image|registered|sort code|account)\b/i.test(d) &&
+        !/\bwww\b|\.com\b|@|expiry|verified/i.test(d);
+    };
+    const flushPending = () => { if(pending && !pending.used) orphans.push(pending); pending = null; };
+    lines.forEach((l, idx) => {
       const amts = Array.from(l.matchAll(AMT)).map(m => num(m[1]));
-      if(!amts.length) return;
-      const last = amts[amts.length - 1];
-      if(/sort code|account (no|number)|iban|swift|bic\b|company (no|number)|vat (reg|no|number)|phone|tel\b/i.test(l)) return;
-      if(/sub\s?-?total|net (total|amount)/i.test(l)) return;
-      if(/grand total|total due|amount due|balance due|total payable|total to pay/i.test(l)){ strongTotal = last; return; }
-      if(/\btotal\b/i.test(l) && (!/vat/i.test(l) || /\binc|gross|payable/i.test(l))){ total = Math.max(total || 0, last); return; }
-      if(/amount paid|\bchange\b|payment received|balance brought/i.test(l)) return;
-      if(/^(card|cash|contactless|visa|mastercard|debit|tendered)\b/i.test(l)) return;
-      if(/\bvat\b|v\.a\.t/i.test(l)){
-        if(last > 0 && !seenVat.includes(last)){ seenVat.push(last); items.push({desc:'VAT', amount:last, category:'Other expense', other:'VAT on bill'}); }
+      const isMeta = /sort code|account (no|number)|iban|swift|bic\b|company (no|number)|vat (reg|no|number)|phone|tel\b/i.test(l);
+      if(!amts.length){
+        flushPending();
+        const d = cleanItemText(l);
+        if(!isMeta && !sawTotal && idx > vendorIdx && looksLikeItem(d) && !(idx === vendorIdx + 1 && d.length <= 14)) pending = {desc: tidyCase(d).slice(0, 80), idx: idx};
+        if(/\btotal\b/i.test(l) && !/sub\s?-?total/i.test(l)) sawTotal = true;   // a TOTAL line whose amount could not be read
         return;
       }
-      if(last <= 0) return;
-      let desc = l.replace(AMT, ' ').replace(/[£$€]/g, ' ');
-      desc = desc.replace(/(\s+[\d.,]+%?)+\s*$/, '').replace(/^\s*\d+\s*[xX]?\s+(?=[A-Za-z])/, '');
-      desc = desc.replace(/\s+/g, ' ').replace(/[\s:@\-]+$/, '').replace(/\s+[xX]$/, '').trim();
-      if((desc.match(/[A-Za-z]/g) || []).length < 3) return;
+      const last = amts[amts.length - 1];
+      if(isMeta){ flushPending(); return; }
+      if(/sub\s?-?total|net (total|amount)/i.test(l)){ flushPending(); return; }
+      if(/grand total|total due|amount due|balance due|total payable|total to pay/i.test(l)){ strongTotal = last; sawTotal = true; flushPending(); return; }
+      if(/\btotal\b/i.test(l) && (!/vat/i.test(l) || /\binc|gross|payable/i.test(l))){ total = Math.max(total || 0, last); sawTotal = true; flushPending(); return; }
+      if(/amount paid|\bchange\b|payment received|balance brought/i.test(l)){ flushPending(); return; }
+      if(/^(card|cash|contactless|visa|mastercard|debit|tendered)\b/i.test(l)){ flushPending(); return; }
+      if(/\bvat\b|v\.a\.t/i.test(l)){
+        flushPending();
+        if(last > 0 && !seenVat.includes(last)){ seenVat.push(last); items.push({desc: 'VAT', amount: last, category: 'Other expense', other: 'VAT on bill', idx: idx}); }
+        return;
+      }
+      if(last <= 0){ flushPending(); return; }
+      let desc = cleanItemText(l.replace(AMT, ' '));
+      if((desc.match(/[A-Za-z]/g) || []).length < 3){
+        // an amount line such as "2 @ 0.95  1.90": the item name is on the line above
+        if(pending){ desc = pending.desc; pending.used = true; pending = null; } else return;
+      } else flushPending();
       if(/^(date|invoice|due|page|order|ref|customer|delivery address|ship|bill to)\b/i.test(desc)) return;
       const g = guessBillCategory(desc);
-      items.push({desc: desc.slice(0, 80), amount: last, category: g.category, other: g.other});
+      items.push({desc: tidyCase(desc).slice(0, 80), amount: last, category: g.category, other: g.other, idx: idx});
     });
-    const billTotal = strongTotal !== null ? strongTotal : total;
+    flushPending();
     let note = '';
+    if(receiptLike && orphans.length){
+      orphans.forEach(o => items.push({desc: o.desc, amount: '', category: 'Wholesaler / stock payment', unread: true, idx: o.idx}));
+      items.sort((a, b) => a.idx - b.idx);
+      note = orphans.length + ' item name' + (orphans.length === 1 ? ' was' : 's were') + ' found without a readable price. They are shown with a blank amount: type the price in from your receipt, or remove the line.';
+    }
+    const billTotal = strongTotal !== null ? strongTotal : total;
     if(!items.length && billTotal){
       items.push({desc: vendor || 'Bill total', amount: billTotal, category: 'Wholesaler / stock payment'});
       note = 'No separate item lines were found, so the bill total is shown as one item.';
     }
-    return {vendor, type: 'out', total: billTotal, items, date: findBillDate(lines), note};
+    return {vendor, type: 'out', total: billTotal, items, date: findBillDate(lines), note, receipt: receiptLike};
   }
 
   function runBillScan(file){
@@ -1793,62 +2034,113 @@
     return rows;
   }
 
-  function importCsvText(text, shiftDays){
-    const rows = parseCSV(text);
-    if(rows.length < 2){ showToast('That file has no data rows.'); return; }
-    const head = rows[0].map(h => h.trim().toLowerCase());
-    const col = n => head.indexOf(n);
-    const iDesc = col('description'), iType = col('type'), iAmt = col('amount');
-    const iDate = col('date'), iCat = col('category'), iDet = col('category detail');
-    if(iDesc < 0 || iType < 0 || iAmt < 0){ showToast('The file needs Description, Type and Amount columns.'); return; }
-    if(API_MODE){ return importCsvServer(rows, {iDesc, iType, iAmt, iDate, iCat, iDet}, shiftDays); }
-    let added = 0, inWindow = 0, duplicates = 0; const skipped = [];
+  // ---- CSV import. Copes with files saved from Excel: £ signs, thousands commas, day/month or month/day dates, odd encodings ----
+  function cleanCsvAmount(raw){
+    let s = String(raw == null ? '' : raw).trim();
+    if(!s) return NaN;
+    let neg = false;
+    if(/^\(.*\)$/.test(s)){ neg = true; s = s.slice(1, -1); }
+    if(/^\s*-/.test(s)) neg = true;
+    s = s.replace(/[^\d.,]/g, '');
+    if(/,\d{2}$/.test(s) && !/\.\d/.test(s)) s = s.replace(/\./g, '').replace(',', '.');   // 1.234,50 style
+    else s = s.replace(/,/g, '');                                                           // 1,234.50 style
+    const v = parseFloat(s);
+    return isNaN(v) ? NaN : (neg ? -v : v);
+  }
+  function detectDateOrder(rows, iDate){
+    let mdy = false, dmy = false;
+    rows.forEach(r => {
+      const m = /^\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\s*$/.exec(r[iDate] || '');
+      if(!m) return;
+      if(+m[2] > 12) mdy = true;
+      if(+m[1] > 12) dmy = true;
+    });
+    return (mdy && !dmy) ? 'mdy' : 'dmy';   // UK order unless the file clearly uses month first
+  }
+  function cleanCsvDate(raw, order){
+    const s = String(raw == null ? '' : raw).trim();
+    if(!s) return '';
+    let y, mo, d, m;
+    if((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if((m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/.exec(s))){
+      y = +m[3]; if(y < 100) y += 2000;
+      if(order === 'mdy'){ mo = +m[1]; d = +m[2]; } else { d = +m[1]; mo = +m[2]; }
+    } else if((m = /^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})/.exec(s))){
+      mo = MONTHS[m[2].slice(0, 4).toLowerCase()] || MONTHS[m[2].slice(0, 3).toLowerCase()]; d = +m[1]; y = +m[3];
+      if(!mo) return null;
+    } else return null;
+    if(y < 2000 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    if(new Date(y, mo - 1, d).getMonth() !== mo - 1) return null;
+    return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+  function decodeCsvBuffer(buf){
+    try { return new TextDecoder('utf-8', {fatal: true}).decode(buf).replace(/^\uFEFF/, ''); }
+    catch(e){ return new TextDecoder('windows-1252').decode(buf); }   // older Excel "CSV" files
+  }
+  // Turns the raw rows into clean ones. Used by both the stand-alone page and the server version.
+  function prepareCsvRows(rows, c, shiftDays){
+    const order = c.iDate >= 0 ? detectDateOrder(rows.slice(1), c.iDate) : 'dmy';
+    const good = [], skipped = [];
     rows.slice(1).forEach((r, k) => {
       const line = k + 2;
-      const desc = (r[iDesc] || '').trim();
-      const t = (r[iType] || '').trim().toLowerCase();
-      const type = ['in','money in','income'].includes(t) ? 'in' : (['out','money out','expense','expenditure'].includes(t) ? 'out' : null);
-      const amount = Math.round(parseFloat(r[iAmt]) * 100) / 100;
-      let date = iDate >= 0 ? (r[iDate] || '').trim() : '';
-      if(date && shiftDays){
-        const pd = parseEntryDate(date);
-        if(pd){ pd.setDate(pd.getDate() + shiftDays); date = pd.getFullYear() + '-' + String(pd.getMonth() + 1).padStart(2, '0') + '-' + String(pd.getDate()).padStart(2, '0'); }
-      }
+      const desc = (r[c.iDesc] || '').trim();
+      const t = (r[c.iType] || '').trim().toLowerCase();
+      const type = ['in', 'money in', 'income', 'credit', 'inflow', 'receipt'].includes(t) ? 'in'
+        : (['out', 'money out', 'expense', 'expenditure', 'debit', 'outflow', 'payment'].includes(t) ? 'out' : null);
+      const rawAmt = (r[c.iAmt] || '').trim();
+      if(!desc && !rawAmt && !t) return;   // a blank row
+      const amount = Math.round(cleanCsvAmount(r[c.iAmt]) * 100) / 100;
+      let date = c.iDate >= 0 ? cleanCsvDate(r[c.iDate], order) : '';
       if(!desc){ skipped.push('line ' + line + ': no description'); return; }
       if(!type){ skipped.push('line ' + line + ': type must be in or out'); return; }
       if(isNaN(amount) || amount <= 0){ skipped.push('line ' + line + ': amount must be above 0'); return; }
-      if(date && !parseEntryDate(date)){ skipped.push('line ' + line + ': date must be YYYY-MM-DD'); return; }
-      let category = iCat >= 0 ? (r[iCat] || '').trim() : '';
-      let detail = iDet >= 0 ? (r[iDet] || '').trim() : '';
-      const all = CATEGORIES.in.concat(CATEGORIES.out);
-      const match = all.find(o => o.toLowerCase() === category.toLowerCase());
-      if(match){ category = match; }
-      else {
-        if(category && !detail) detail = category;
-        category = type === 'in' ? 'Other income' : 'Other expense';
-      }
+      if(date === null){ skipped.push('line ' + line + ': date not understood'); return; }
+      if(date && shiftDays){ const pd = parseEntryDate(date); pd.setDate(pd.getDate() + shiftDays); date = localISO(pd); }
+      if(!date) date = todayISO();
+      let category = c.iCat >= 0 ? (r[c.iCat] || '').trim() : '';
+      let detail = c.iDet >= 0 ? (r[c.iDet] || '').trim() : '';
+      const match = CATEGORIES.in.concat(CATEGORIES.out).find(o => o.toLowerCase() === category.toLowerCase() && (type === 'in') === CATEGORIES.in.includes(o));
+      if(match) category = match;
+      else { if(category && !detail) detail = category; category = type === 'in' ? 'Other income' : 'Other expense'; }
       if(!isOtherCat(category)) detail = '';
-      if(sessionEntries.some(x => x.desc === desc && x.type === type && Math.abs(x.amount - amount) < 0.005 && (x.date || '') === date)){ duplicates++; return; }
+      good.push({desc, type, amount, date, category, detail, line});
+    });
+    return {good, skipped, order};
+  }
+  function importSummary(added, afterWindow, duplicates, skipped, order){
+    let msg = added + ' transaction' + (added === 1 ? '' : 's') + ' imported';
+    if(afterWindow > 0) msg += ', ' + afterWindow + ' dated after the 13-week window';
+    if(duplicates) msg += ', ' + duplicates + ' duplicate' + (duplicates === 1 ? '' : 's') + ' skipped';
+    if(skipped.length) msg += '. Skipped ' + skipped.length + ' (' + skipped.slice(0, 3).join('; ') + (skipped.length > 3 ? '...' : '') + ')';
+    if(order === 'mdy') msg += '. Dates were read as month/day/year';
+    return msg + '.';
+  }
+  function importCsvText(text, shiftDays){
+    const rows = parseCSV(text.replace(/^\uFEFF/, ''));
+    if(rows.length < 2){ showToast('That file has no data rows.'); return; }
+    const head = rows[0].map(h => h.replace(/^\uFEFF/, '').trim().toLowerCase());
+    const col = n => head.indexOf(n);
+    const cols = {iDesc: col('description'), iType: col('type'), iAmt: col('amount'), iDate: col('date'), iCat: col('category'), iDet: col('category detail')};
+    if(cols.iDesc < 0 || cols.iType < 0 || cols.iAmt < 0){ showToast('The file needs Description, Type and Amount columns.'); return; }
+    const prep = prepareCsvRows(rows, cols, shiftDays);
+    if(API_MODE){ return importCsvServer(prep); }
+    let added = 0, inWindow = 0, duplicates = 0;
+    prep.good.forEach(g => {
+      if(sessionEntries.some(x => x.desc === g.desc && x.type === g.type && Math.abs(x.amount - g.amount) < 0.005 && (x.date || '') === g.date)){ duplicates++; return; }
       const id = makeId();
-      sessionEntries.push({id, desc, type, amount, date, category, categoryOther: detail});
-      recent.unshift({id, d: desc, a: type === 'in' ? amount : -amount, t: type});
-      if(entryWeek(date) !== null) inWindow++;
+      sessionEntries.push({id, desc: g.desc, type: g.type, amount: g.amount, date: g.date, category: g.category, categoryOther: g.detail});
+      recent.unshift({id, d: g.desc, a: g.type === 'in' ? g.amount : -g.amount, t: g.type});
+      if(entryWeek(g.date) !== null) inWindow++;
       added++;
     });
     renderSession(); renderRecent(); applyEntriesToForecast(); saveState();
-    let msg = added + ' transaction' + (added === 1 ? '' : 's') + ' imported';
-    if(added - inWindow > 0) msg += ', ' + (added - inWindow) + ' dated after the 13-week window';
-    if(duplicates) msg += ', ' + duplicates + ' duplicate' + (duplicates === 1 ? '' : 's') + ' skipped';
-    if(skipped.length) msg += '. Skipped ' + skipped.length + ' (' + skipped.slice(0,3).join('; ') + (skipped.length > 3 ? '...' : '') + ')';
-    showToast(msg + '.', skipped.length ? undefined : 'success');
+    showToast(importSummary(added, added - inWindow, duplicates, prep.skipped, prep.order), prep.skipped.length ? undefined : 'success');
   }
 
   function importCsvFile(input){
     const f = input.files && input.files[0];
     if(!f) return;
-    const rd = new FileReader();
-    rd.onload = () => { importCsvText(String(rd.result)); input.value = ''; };
-    rd.readAsText(f);
+    f.arrayBuffer().then(buf => { importCsvText(decodeCsvBuffer(buf)); input.value = ''; });
   }
   // The sample data was written for the week of Mon 12 Oct 2026; its dates move to the current week so it always lines up with today.
   function loadSampleData(){
@@ -1874,7 +2166,7 @@
         <div class="bill-line-top">
           <div>
             <input type="text" id="ocrDesc${n}" value="${escapeHtml(item.desc)}" placeholder="Item description">
-            <div class="field-error" id="ocrDesc${n}Error"></div>
+            <div class="field-error" id="ocrDesc${n}Error">${item.unread ? '<span style="display:block;color:var(--brick);">Amount not read. Type it in, or remove this line.</span>' : ''}</div>
           </div>
           <div>
             <input type="number" id="ocrAmt${n}" value="${item.amount}" step="0.01" min="0" placeholder="0.00" oninput="updateBillTotal()">
@@ -1918,7 +2210,7 @@
             <div class="field-error" id="ocrVendorError"></div>
           </div>
           <div class="form-row">
-            <label for="ocrDate">Due date (all items)</label>
+            <label for="ocrDate">Date (bill due date or receipt date, for all items)</label>
             <input type="date" id="ocrDate" value="${suggestedDate}">
           </div>
         </div>
@@ -2050,6 +2342,7 @@
 
   document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
+      if(item.dataset.view === 'statements') setTimeout(renderStatement, 0);
       document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
       item.classList.add('active');
       document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
@@ -2236,6 +2529,294 @@
   })();
 
   // ==================================================================
+  // CASH FLOW STATEMENT: month by month, with Excel and PDF downloads.
+  // Cash basis. Balance = opening balance + money in - money out, for entries dated on or before the day.
+  // Entries dated today or earlier are actual; later ones are expected and adjusted by the selected scenario.
+  // ==================================================================
+  var lastStatement = null;
+  var stmtReady = false;
+  function ymIndex(d){ return d.getFullYear() * 12 + d.getMonth(); }
+  function ymLabel(idx){
+    const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return names[idx % 12] + ' ' + Math.floor(idx / 12);
+  }
+  function ymFromInput(v){
+    const m = /^(\d{4})-(\d{2})$/.exec((v || '').trim());
+    if(!m || +m[2] < 1 || +m[2] > 12) return null;
+    return (+m[1]) * 12 + (+m[2] - 1);
+  }
+  function ymToInput(idx){ return Math.floor(idx / 12) + '-' + String(idx % 12 + 1).padStart(2, '0'); }
+
+  function buildStatement(entries, opening, fromIdx, toIdx, scenario, today){
+    const n = toIdx - fromIdx + 1;
+    const f = SCENARIO_FACTORS[scenario];
+    const todayIdx = ymIndex(today);
+    const months = [];
+    for(let i = 0; i < n; i++){
+      const idx = fromIdx + i;
+      months.push({idx: idx, label: ymLabel(idx), status: idx < todayIdx ? 'Actual' : (idx === todayIdx ? 'Part actual' : 'Expected')});
+    }
+    let startBal = opening;
+    const cats = {in: {}, out: {}};
+    const used = [];
+    entries.forEach(e => {
+      const d = parseEntryDate(e.date) || today;
+      const actual = d <= today;
+      const amt = e.type === 'in' ? e.amount * (actual ? 1 : f.in) : e.amount * (actual ? 1 : f.out);
+      const signed = e.type === 'in' ? amt : -amt;
+      const mi = ymIndex(d);
+      if(mi < fromIdx){ startBal += signed; return; }
+      if(mi > toIdx) return;
+      const name = e.category || 'Uncategorised';
+      if(!cats[e.type][name]) cats[e.type][name] = new Array(n).fill(0);
+      cats[e.type][name][mi - fromIdx] += amt;
+      used.push({date: d, e: e, status: actual ? 'Actual' : 'Expected', used: signed});
+    });
+    const zero = () => new Array(n).fill(0);
+    const totalIn = zero(), totalOut = zero();
+    Object.values(cats.in).forEach(a => a.forEach((v, i) => { totalIn[i] += v; }));
+    Object.values(cats.out).forEach(a => a.forEach((v, i) => { totalOut[i] += v; }));
+    const net = totalIn.map((v, i) => v - totalOut[i]);
+    const open = [], close = [];
+    let run = startBal;
+    for(let i = 0; i < n; i++){ open.push(run); run += net[i]; close.push(run); }
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const catRows = type => Object.keys(cats[type]).sort().map(k => ({label: k, values: cats[type][k], total: sum(cats[type][k])}));
+    return {months: months, scenario: scenario, opening: open, closing: close, totalIn: totalIn, totalOut: totalOut, net: net,
+      inRows: catRows('in'), outRows: catRows('out'), openingStart: startBal, closingEnd: close[n - 1],
+      sumIn: sum(totalIn), sumOut: sum(totalOut), used: used.sort((a, b) => a.date - b.date)};
+  }
+
+  function statementTableRows(st){
+    const rows = [];
+    rows.push({kind: 'status', label: 'Status', cells: st.months.map(m => m.status), total: ''});
+    rows.push({kind: 'bal', label: 'Opening balance', values: st.opening, total: st.openingStart});
+    rows.push({kind: 'sec', label: 'Money in'});
+    st.inRows.forEach(r => rows.push({kind: 'cat', label: r.label, values: r.values, total: r.total}));
+    if(!st.inRows.length) rows.push({kind: 'note', label: 'No money in for this period'});
+    rows.push({kind: 'tot', label: 'Total money in', values: st.totalIn, total: st.sumIn});
+    rows.push({kind: 'sec', label: 'Money out'});
+    st.outRows.forEach(r => rows.push({kind: 'cat', label: r.label, values: r.values, total: r.total}));
+    if(!st.outRows.length) rows.push({kind: 'note', label: 'No money out for this period'});
+    rows.push({kind: 'tot', label: 'Total money out', values: st.totalOut, total: st.sumOut});
+    rows.push({kind: 'net', label: 'Net cash flow', values: st.net, total: st.sumIn - st.sumOut});
+    rows.push({kind: 'bal', label: 'Closing balance', values: st.closing, total: st.closingEnd});
+    return rows;
+  }
+
+  function setStatementPeriod(kind){
+    const now = new Date(), cur = ymIndex(now);
+    let from = cur, to = cur;
+    if(kind === 'last-3'){ from = cur - 2; }
+    else if(kind === 'next-3'){ to = cur + 2; }
+    else if(kind === 'year'){ from = now.getFullYear() * 12; to = from + 11; }
+    else if(kind === 'all'){
+      const idxs = sessionEntries.map(e => parseEntryDate(e.date)).filter(Boolean).map(ymIndex);
+      if(idxs.length){ from = Math.min(cur, ...idxs); to = Math.max(cur + 2, ...idxs); }
+      else to = cur + 2;
+      if(to - from > 23) from = to - 23;
+    }
+    document.getElementById('stmtFrom').value = ymToInput(from);
+    document.getElementById('stmtTo').value = ymToInput(to);
+    renderStatement();
+  }
+
+  function renderStatement(){
+    const view = document.getElementById('view-statements');
+    if(!view) return;
+    if(!stmtReady){
+      if(!document.getElementById('stmtFrom')) return;
+      stmtReady = true;
+      setStatementPeriod('all');
+      return;
+    }
+    const fromIdx = ymFromInput(document.getElementById('stmtFrom').value);
+    const toIdx = ymFromInput(document.getElementById('stmtTo').value);
+    const err = document.getElementById('stmtError');
+    err.textContent = '';
+    if(fromIdx === null || toIdx === null){ err.textContent = 'Enter both months as year-month, for example 2026-11.'; return; }
+    if(toIdx < fromIdx){ err.textContent = 'The "to" month must not be before the "from" month.'; return; }
+    if(toIdx - fromIdx > 23){ err.textContent = 'Choose a period of 24 months or less.'; return; }
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const st = buildStatement(sessionEntries, openingBalance, fromIdx, toIdx, currentScenario, today);
+    lastStatement = st;
+    const first = st.months[0].label, last = st.months[st.months.length - 1].label;
+    document.getElementById('stmtPeriodLabel').textContent = (first === last ? first : first + ' to ' + last) + ' · ' + scenarioLabel[currentScenario];
+    document.getElementById('stmtOpen').textContent = money2(st.openingStart);
+    document.getElementById('stmtIn').textContent = '+' + fmtExact(st.sumIn);
+    document.getElementById('stmtOut').textContent = '−' + fmtExact(st.sumOut);
+    document.getElementById('stmtClose').textContent = money2(st.closingEnd);
+    // table
+    const esc = escapeHtml;
+    let html = '<table class="stmt-table"><thead><tr><th>' + esc(first === last ? first : 'Line item') + '</th>' +
+      st.months.map(m => '<th>' + esc(m.label) + '</th>').join('') + (st.months.length > 1 ? '<th>Total</th>' : '') + '</tr></thead><tbody>';
+    statementTableRows(st).forEach(r => {
+      const span = st.months.length + (st.months.length > 1 ? 2 : 1);
+      if(r.kind === 'sec'){ html += '<tr class="sec"><td colspan="' + span + '">' + esc(r.label) + '</td></tr>'; return; }
+      if(r.kind === 'note'){ html += '<tr class="note"><td colspan="' + span + '">' + esc(r.label) + '</td></tr>'; return; }
+      if(r.kind === 'status'){
+        html += '<tr class="status"><td>Status</td>' + r.cells.map(c => '<td>' + esc(c) + '</td>').join('') + (st.months.length > 1 ? '<td></td>' : '') + '</tr>';
+        return;
+      }
+      const cell = v => '<td class="' + (v < -0.005 ? 'neg' : '') + '">' + money2(v) + '</td>';
+      html += '<tr class="' + r.kind + '"><td>' + esc(r.label) + '</td>' + r.values.map(cell).join('') + (st.months.length > 1 ? cell(r.total) : '') + '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('stmtTable').innerHTML = html;
+    document.getElementById('stmtNote').textContent = 'Cash basis: money is counted on the date it is received or paid. Dates up to today are actual, later dates are expected and adjusted by the ' +
+      scenarioLabel[currentScenario] + ' scenario. Change the scenario on the Dashboard.' + (openingBalance ? '' : ' No opening balance is set, so balances reflect only the entries you have added.');
+    document.getElementById('stmtChart').innerHTML = statementChartSvg(st);
+  }
+
+  function statementChartSvg(st){
+    const W = 900, H = 280, L = 70, R = 20, T = 20, B = 50;
+    const n = st.months.length;
+    const maxV = Math.max(1, ...st.totalIn, ...st.totalOut, ...st.closing);
+    const minV = Math.min(0, ...st.closing);
+    const y = v => T + (H - T - B) * (1 - (v - minV) / (maxV - minV));
+    const step = (W - L - R) / n, bw = Math.min(28, step / 3);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Money in, money out and closing balance for each month" style="max-width:' + W + 'px;font-family:Arial,sans-serif">';
+    for(let k = 0; k <= 4; k++){
+      const v = minV + (maxV - minV) * k / 4;
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="#D9D4C5"/><text x="' + (L - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="#55626E">' + fmtMoney(v) + '</text>';
+    }
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#55626E"/>';
+    const pts = [];
+    st.months.forEach((m, i) => {
+      const cx = L + step * (i + 0.5);
+      s += '<rect x="' + (cx - bw - 1).toFixed(1) + '" y="' + y(st.totalIn[i]).toFixed(1) + '" width="' + bw + '" height="' + Math.max(0, y(0) - y(st.totalIn[i])).toFixed(1) + '" fill="#1F7A6C"/>';
+      s += '<rect x="' + (cx + 1).toFixed(1) + '" y="' + y(st.totalOut[i]).toFixed(1) + '" width="' + bw + '" height="' + Math.max(0, y(0) - y(st.totalOut[i])).toFixed(1) + '" fill="#A8432F"/>';
+      s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 28) + '" text-anchor="middle" font-size="11" fill="#1C2B39">' + m.label + '</text>';
+      pts.push(cx.toFixed(1) + ',' + y(st.closing[i]).toFixed(1));
+    });
+    s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#1C2B39" stroke-width="2.5"/>';
+    pts.forEach(p => { const [px, py] = p.split(','); s += '<circle cx="' + px + '" cy="' + py + '" r="3.5" fill="#1C2B39"/>'; });
+    s += '<g font-size="11" fill="#1C2B39"><rect x="' + L + '" y="' + (H - 16) + '" width="10" height="10" fill="#1F7A6C"/><text x="' + (L + 14) + '" y="' + (H - 7) + '">Money in</text>' +
+      '<rect x="' + (L + 90) + '" y="' + (H - 16) + '" width="10" height="10" fill="#A8432F"/><text x="' + (L + 104) + '" y="' + (H - 7) + '">Money out</text>' +
+      '<line x1="' + (L + 190) + '" x2="' + (L + 206) + '" y1="' + (H - 11) + '" y2="' + (H - 11) + '" stroke="#1C2B39" stroke-width="2.5"/><text x="' + (L + 212) + '" y="' + (H - 7) + '">Closing balance</text></g></svg>';
+    return s;
+  }
+
+  function statementFileStem(st){
+    const a = ymToInput(st.months[0].idx), b = ymToInput(st.months[st.months.length - 1].idx);
+    return 'FlowSight_cash_flow_' + (a === b ? a : a + '_to_' + b);
+  }
+  function statementHeader(st){
+    const first = st.months[0].label, last = st.months[st.months.length - 1].label;
+    const biz = (document.getElementById('bizName') || {}).value || 'FlowSight';
+    return {biz: biz, period: first === last ? first : first + ' to ' + last, scen: scenarioLabel[st.scenario],
+            made: new Date().toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})};
+  }
+  const STATEMENT_BASIS = 'Cash basis: money is counted on the date it is received or paid. Balance = opening balance + money in - money out. ' +
+    'Dates up to today are actual; later dates are expected and adjusted by the selected scenario.';
+
+  function buildStatementWorkbook(st){
+    const h = statementHeader(st);
+    const multi = st.months.length > 1;
+    const aoa = [['Cash flow statement'], [h.biz], ['Period: ' + h.period], ['Scenario: ' + h.scen + ' (applies to expected entries only)'], ['Prepared: ' + h.made], [],
+      ['Line item'].concat(st.months.map(m => m.label), multi ? ['Total'] : [])];
+    const numRows = [];
+    statementTableRows(st).forEach(r => {
+      if(r.kind === 'sec'){ aoa.push([r.label]); return; }
+      if(r.kind === 'note'){ aoa.push([r.label]); return; }
+      if(r.kind === 'status'){ aoa.push(['Status'].concat(r.cells, multi ? [''] : [])); return; }
+      numRows.push(aoa.length);
+      aoa.push([r.label].concat(r.values.map(v => Math.round(v * 100) / 100), multi ? [Math.round(r.total * 100) / 100] : []));
+    });
+    aoa.push([], [STATEMENT_BASIS]);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    numRows.forEach(r => { for(let c = 1; c <= st.months.length + (multi ? 1 : 0); c++){ const ref = XLSX.utils.encode_cell({r: r, c: c}); if(ws[ref]) ws[ref].z = '#,##0.00;[Red]-#,##0.00'; } });
+    ws['!cols'] = [{wch: 34}].concat(st.months.map(() => ({wch: 14})), multi ? [{wch: 14}] : []);
+    const tx = [['Date', 'Description', 'Type', 'Category', 'Detail', 'Amount entered', 'Amount used in statement', 'Status']];
+    st.used.forEach(u => tx.push([u.date.toLocaleDateString('en-GB'), u.e.desc, u.e.type === 'in' ? 'Money in' : 'Money out', u.e.category || '', u.e.categoryOther || '',
+      Math.round((u.e.type === 'in' ? u.e.amount : -u.e.amount) * 100) / 100, Math.round(u.used * 100) / 100, u.status]));
+    const ws2 = XLSX.utils.aoa_to_sheet(tx);
+    for(let r = 1; r < tx.length; r++){ ['F', 'G'].forEach(c => { if(ws2[c + (r + 1)]) ws2[c + (r + 1)].z = '#,##0.00;[Red]-#,##0.00'; }); }
+    ws2['!cols'] = [{wch: 12}, {wch: 42}, {wch: 11}, {wch: 30}, {wch: 24}, {wch: 16}, {wch: 24}, {wch: 10}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Cash flow statement');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Transactions');
+    return wb;
+  }
+  async function downloadStatementExcel(){
+    if(!lastStatement){ showToast('Choose a period first.'); return; }
+    try {
+      if(typeof XLSX === 'undefined') await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+      XLSX.writeFile(buildStatementWorkbook(lastStatement), statementFileStem(lastStatement) + '.xlsx');
+      showToast('Excel statement downloaded.', 'success');
+    } catch(e){ showToast('Could not create the Excel file. ' + (e.message || '')); }
+  }
+
+  function pdfMoney(n){
+    const v = Math.round(n * 100) / 100;
+    return (v < 0 ? '-' : '') + currencySymbol + Math.abs(v).toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+  function buildStatementPdf(st){
+    const JsPDF = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+    const h = statementHeader(st);
+    const doc = new JsPDF({orientation: 'landscape', unit: 'mm', format: 'a4'});
+    const rows = statementTableRows(st);
+    const perBlock = 6, n = st.months.length;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('Cash flow statement', 14, 16);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+    doc.text(h.biz, 14, 23);
+    doc.text('Period: ' + h.period + '   |   Scenario: ' + h.scen + '   |   Prepared: ' + h.made, 14, 29);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Opening balance ' + pdfMoney(st.openingStart) + '    Money in ' + pdfMoney(st.sumIn) + '    Money out ' + pdfMoney(st.sumOut) + '    Closing balance ' + pdfMoney(st.closingEnd), 14, 36);
+    let startY = 42;
+    for(let b = 0; b < n; b += perBlock){
+      const idxs = []; for(let i = b; i < Math.min(n, b + perBlock); i++) idxs.push(i);
+      const lastBlock = b + perBlock >= n;
+      const head = [['Line item'].concat(idxs.map(i => st.months[i].label), (lastBlock && n > 1) ? ['Total'] : [])];
+      const body = [], kinds = [];
+      rows.forEach(r => {
+        if(r.kind === 'sec' || r.kind === 'note'){ body.push([{content: r.label, colSpan: head[0].length}]); kinds.push(r.kind); return; }
+        if(r.kind === 'status'){ body.push(['Status'].concat(idxs.map(i => r.cells[i]), (lastBlock && n > 1) ? [''] : [])); kinds.push('status'); return; }
+        body.push([r.label].concat(idxs.map(i => pdfMoney(r.values[i])), (lastBlock && n > 1) ? [pdfMoney(r.total)] : [])); kinds.push(r.kind);
+      });
+      doc.autoTable({
+        head: head, body: body, startY: startY, theme: 'grid',
+        styles: {fontSize: 8.5, cellPadding: {top: 1.15, bottom: 1.15, left: 2, right: 2}, lineColor: [217, 212, 197], lineWidth: 0.1},
+        headStyles: {fillColor: [28, 43, 57], textColor: 255, halign: 'right'},
+        columnStyles: {0: {halign: 'left', cellWidth: 62}},
+        didParseCell: d => {
+          if(d.section === 'head' && d.column.index === 0){ d.cell.styles.halign = 'left'; return; }
+          if(d.section !== 'body') return;
+          const k = kinds[d.row.index];
+          if(d.column.index > 0 && k !== 'sec') d.cell.styles.halign = 'right';
+          if(k === 'sec'){ d.cell.styles.fillColor = [226, 240, 236]; d.cell.styles.fontStyle = 'bold'; }
+          if(k === 'tot' || k === 'net'){ d.cell.styles.fontStyle = 'bold'; }
+          if(k === 'bal'){ d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [246, 243, 236]; }
+          if(k === 'status'){ d.cell.styles.textColor = [85, 98, 110]; d.cell.styles.fontSize = 8; }
+          if(k === 'note'){ d.cell.styles.textColor = [85, 98, 110]; d.cell.styles.fontStyle = 'italic'; }
+        },
+        margin: {left: 14, right: 14}
+      });
+      startY = doc.lastAutoTable.finalY + 8;
+      if(b + perBlock < n && startY > 150){ doc.addPage(); startY = 16; }
+    }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(85, 98, 110);
+    const note = doc.splitTextToSize(STATEMENT_BASIS, 265);
+    let ny = Math.min(startY, 195); if(ny + note.length * 4 > 200){ doc.addPage(); ny = 16; }
+    doc.text(note, 14, ny);
+    const pages = doc.getNumberOfPages();
+    for(let p = 1; p <= pages; p++){ doc.setPage(p); doc.setFontSize(8); doc.text('FlowSight   |   Page ' + p + ' of ' + pages, 283, 204, {align: 'right'}); }
+    return doc;
+  }
+  async function downloadStatementPdf(){
+    if(!lastStatement){ showToast('Choose a period first.'); return; }
+    try {
+      if(!(window.jspdf && window.jspdf.jsPDF)){
+        await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+      }
+      buildStatementPdf(lastStatement).save(statementFileStem(lastStatement) + '.pdf');
+      showToast('PDF statement downloaded.', 'success');
+    } catch(e){ showToast('Could not create the PDF. ' + (e.message || '')); }
+  }
+  function openView(name){ const el = document.querySelector('.nav-item[data-view="' + name + '"]'); if(el) el.click(); }
+
+  // ==================================================================
   // SERVER MODE. Active only when the page is opened with ?api=<server address>
   // (or window.FLOWSIGHT_API is set). Data then lives in the PostgreSQL database
   // behind the FlowSight API, and the balance and forecast come from it.
@@ -2396,25 +2977,37 @@
       if(okMsg) showToast(okMsg, 'success');
     });
   }
-  async function importCsvServer(rows, cols, shiftDays){
-    const payload = rows.slice(1).map(r => {
-      let date = cols.iDate >= 0 ? (r[cols.iDate] || '').trim() : '';
-      if(date && shiftDays){
-        const pd = parseEntryDate(date);
-        if(pd){ pd.setDate(pd.getDate() + shiftDays); date = localISO(pd); }
-      }
-      return {description: (r[cols.iDesc] || '').trim(), direction: (r[cols.iType] || '').trim(), amount: (r[cols.iAmt] || '').trim(),
-              txn_date: date || todayISO(), category: cols.iCat >= 0 ? (r[cols.iCat] || '').trim() : '',
-              category_detail: cols.iDet >= 0 ? ((r[cols.iDet] || '').trim() || null) : null};
-    });
+  async function importCsvServer(prep){
+    const payload = prep.good.map(g => ({description: g.desc, direction: g.type, amount: g.amount.toFixed(2), txn_date: g.date, category: g.category, category_detail: g.detail || null}));
+    if(!payload.length){ showToast(importSummary(0, 0, 0, prep.skipped, prep.order)); return; }
     await serverAction(async () => {
       const res = await api('POST', '/transactions/import', {rows: payload, skip_duplicates: true});
       await refreshAll();
-      let msg = res.added + ' transaction' + (res.added === 1 ? '' : 's') + ' imported';
-      if(res.duplicates_skipped) msg += ', ' + res.duplicates_skipped + ' duplicate' + (res.duplicates_skipped === 1 ? '' : 's') + ' skipped';
-      if(res.skipped.length) msg += '. Skipped ' + res.skipped.length + ' (' + res.skipped.slice(0, 3).map(s => 'line ' + (s.row + 1) + ': ' + s.error).join('; ') + (res.skipped.length > 3 ? '...' : '') + ')';
-      showToast(msg + '.', res.skipped.length ? undefined : 'success');
+      const reasons = prep.skipped.concat(res.skipped.map(s => 'line ' + (prep.good[s.row - 1] ? prep.good[s.row - 1].line : s.row) + ': ' + s.error));
+      showToast(importSummary(res.added, 0, res.duplicates_skipped, reasons, prep.order), reasons.length ? undefined : 'success');
     });
+  }
+  async function changePassword(){
+    clearFieldErrors(['cpCurrent', 'cpNew', 'cpConfirm']);
+    const cur = document.getElementById('cpCurrent').value;
+    const nw = document.getElementById('cpNew').value;
+    const cf = document.getElementById('cpConfirm').value;
+    let ok = true;
+    if(!cur){ showFieldError('cpCurrent', 'Enter your current password.'); ok = false; }
+    if(nw.length < 8){ showFieldError('cpNew', 'Use 8 or more characters.'); ok = false; }
+    else if(nw === cur){ showFieldError('cpNew', 'Choose a password different from the current one.'); ok = false; }
+    if(nw !== cf){ showFieldError('cpConfirm', 'The two passwords do not match.'); ok = false; }
+    if(!ok) return;
+    try {
+      const r = await api('POST', '/auth/change-password', {current_password: cur, new_password: nw});
+      authToken = r.access_token;
+      sessionStorage.setItem(TOKEN_KEY, authToken);
+      ['cpCurrent', 'cpNew', 'cpConfirm'].forEach(id => { document.getElementById(id).value = ''; });
+      showToast('Password changed.', 'success');
+    } catch(e){
+      if(/current password/i.test(e.message)) showFieldError('cpCurrent', e.message);
+      else showToast(e.message);
+    }
   }
   async function confirmBillServer(vendor, date, parsed){
     const body = {supplier: vendor || 'Bill', due_date: date || todayISO(),
@@ -2439,6 +3032,7 @@
     if(banner) banner.textContent = 'Connected to the FlowSight server: your entries are saved to its database and kept between sessions. This is still a prototype, so please do not enter real business or financial information.';
     const sub = document.querySelector('#view-transactions .page-head .sub');
     if(sub) sub.textContent = 'Log expected or actual cash movements to refine your forecast. (Entries are saved to the server database.)';
+    const pwCard = document.getElementById('passwordCard'); if(pwCard) pwCard.style.display = '';
     const authSub = document.getElementById('authSub');
     if(authSub) authSub.textContent = 'Sign in or create an account. Your data is saved to the FlowSight server.';
   }
