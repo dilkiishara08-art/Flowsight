@@ -425,7 +425,7 @@
         <p class="eyebrow" id="dashEyebrow">Cash position — Riverside Wines &amp; Spirits</p>
         <h1>Dashboard</h1>
         <p class="sub">Week commencing 29 Jun 2026</p>
-        <button class="btn secondary" style="margin-top:14px;" onclick="exportToExcel()">⬇ Download data (Excel)</button>
+        <button class="btn secondary" style="margin-top:14px;" onclick="openExportDialog()">⬇ Download data (Excel)</button>
         <button class="btn secondary" style="margin-top:14px;margin-left:8px;" onclick="openView('statements')">📅 Monthly statement</button>
       </div>
 
@@ -644,6 +644,31 @@
     </div>
 
     <!-- AI INSIGHTS -->
+    <div id="exportDialog" style="display:none;position:fixed;inset:0;background:rgba(28,43,57,0.5);z-index:3000;align-items:center;justify-content:center;padding:16px;">
+      <div class="form-card" style="max-width:520px;width:100%;margin:0;">
+        <h2 class="section-title" style="margin-top:0;">Download data (Excel)</h2>
+        <div class="hint" style="margin-bottom:12px;">Choose the dates you need. The file has the monthly cash flow statement for those dates, the transactions in them, and the 13-week forecast.</div>
+        <div class="today-open" style="margin-top:0;">
+          <div class="f"><label for="expFrom">From date</label><input type="date" id="expFrom"></div>
+          <div class="f"><label for="expTo">To date</label><input type="date" id="expTo"></div>
+        </div>
+        <div class="today-open" style="margin:4px 0 0;">
+          <div class="f" style="min-width:140px;"><label for="expMonthPick">Or pick a month</label>
+            <select id="expMonthPick"><option value="0">January</option><option value="1">February</option><option value="2">March</option><option value="3">April</option><option value="4">May</option><option value="5">June</option><option value="6">July</option><option value="7">August</option><option value="8">September</option><option value="9">October</option><option value="10">November</option><option value="11">December</option></select></div>
+          <div class="f" style="min-width:100px;"><label for="expYearPick">Year</label><select id="expYearPick"></select></div>
+          <button class="btn secondary" style="padding:9px 14px;" onclick="exportPickMonth()">Use month</button>
+        </div>
+        <div class="field-error" id="expError" style="display:block;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px;">
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('this-month')">This month</button>
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('last-3')">Last 3 months</button>
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('year')">This year</button>
+          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('all')">All my entries</button>
+        </div>
+        <div style="display:flex;gap:10px;"><button class="btn" onclick="downloadDataExcel()">⬇ Download Excel</button><button class="btn secondary" onclick="closeExportDialog()">Cancel</button></div>
+      </div>
+    </div>
+
     <div class="view" id="view-statements" style="display:none;">
       <div class="page-head">
         <p class="eyebrow">Reports</p>
@@ -652,8 +677,15 @@
       </div>
       <div class="form-card">
         <div class="today-open" style="margin-top:0;">
-          <div class="f"><label for="stmtFrom">From month</label><input type="month" id="stmtFrom" placeholder="YYYY-MM" onchange="renderStatement()"></div>
-          <div class="f"><label for="stmtTo">To month</label><input type="month" id="stmtTo" placeholder="YYYY-MM" onchange="renderStatement()"></div>
+          <div class="f"><label for="stmtFrom">From date</label><input type="date" id="stmtFrom" onchange="renderStatement()"></div>
+          <div class="f"><label for="stmtTo">To date</label><input type="date" id="stmtTo" onchange="renderStatement()"></div>
+        </div>
+        <div class="today-open" style="margin:4px 0 0;">
+          <div class="f" style="min-width:150px;"><label for="stmtMonthPick">Or pick a month</label>
+            <select id="stmtMonthPick"><option value="0">January</option><option value="1">February</option><option value="2">March</option><option value="3">April</option><option value="4">May</option><option value="5">June</option><option value="6">July</option><option value="7">August</option><option value="8">September</option><option value="9">October</option><option value="10">November</option><option value="11">December</option></select></div>
+          <div class="f" style="min-width:110px;"><label for="stmtYearPick">Year</label><select id="stmtYearPick"></select></div>
+          <button class="btn secondary" style="padding:9px 14px;" onclick="statementPickMonth()">Show this month</button>
+          <button class="btn secondary" style="padding:9px 14px;" onclick="statementPickYear()">Show the whole year</button>
         </div>
         <div class="field-error" id="stmtError" style="display:block;"></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px;">
@@ -2478,52 +2510,6 @@
   }
 
   // ---- Export to Excel ----
-  function exportToExcel(){
-    const wb = XLSX.utils.book_new();
-
-    const forecastRows = [['Week', 'Worst case', 'Most likely', 'Best case']];
-    for(let i = 0; i < 13; i++){
-      forecastRows.push([labels[i], forecasts.worst[i], forecasts.likely[i], forecasts.best[i]]);
-    }
-    const wsForecast = XLSX.utils.aoa_to_sheet(forecastRows);
-    XLSX.utils.book_append_sheet(wb, wsForecast, 'Forecast (13-week)');
-
-    const cfg = PERIODS[currentPeriod];
-    const series = getSeries(currentScenario, currentPeriod);
-    const ledgerRows = [['Period', 'Forecast balance', 'Health']];
-    series.values.forEach((bal, i) => {
-      ledgerRows.push([series.labels[i], bal, healthLabel[healthOf(bal)]]);
-    });
-    const wsLedger = XLSX.utils.aoa_to_sheet(ledgerRows);
-    XLSX.utils.book_append_sheet(wb, wsLedger, `Cash register (${scenarioLabel[currentScenario]})`);
-
-    if(todayInfo){
-      const ti = todayInfo;
-      const sumRows = [
-        ['Date', ti.date.toLocaleDateString('en-GB')],
-        ['Opening balance (set by you)', openingBalance],
-        ['Balance at start of today', ti.startBalance],
-        ['Money in today', ti.in],
-        ['Money out today', -ti.out],
-        ['Closing balance today (actual)', ti.startBalance + ti.in - ti.out],
-        [],
-        ['Basis', 'Cash basis. Balance = opening balance + money in - money out for transactions dated on or before the day. Dated today or earlier is actual, later is forecast. Scenarios adjust upcoming transactions only.']
-      ];
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumRows), 'Today and basis');
-    }
-
-    const txRows = [['Description', 'Type', 'Amount', 'Date', 'Category']];
-    sessionEntries.forEach(e => {
-      txRows.push([e.desc, e.type === 'in' ? 'Money in' : 'Money out', e.type === 'in' ? e.amount : -e.amount, e.date || '', e.category ? categoryLabel(e.category, e.categoryOther) : '']);
-    });
-    const wsTx = XLSX.utils.aoa_to_sheet(txRows);
-    XLSX.utils.book_append_sheet(wb, wsTx, 'Transactions');
-
-    const bizNameEl = document.getElementById('bizName');
-    const bizName = (bizNameEl && bizNameEl.value ? bizNameEl.value : 'FlowSight').replace(/[^a-z0-9]+/gi, '_');
-    XLSX.writeFile(wb, `${bizName}_FlowSight_export.xlsx`);
-    showToast('Exported to Excel.', 'success');
-  }
 
   // ---- Restore this tab's session (survives a refresh, clears when the tab closes) ----
   (function restoreState(){
@@ -2592,14 +2578,36 @@
   }
   function ymToInput(idx){ return Math.floor(idx / 12) + '-' + String(idx % 12 + 1).padStart(2, '0'); }
 
-  function buildStatement(entries, opening, fromIdx, toIdx, scenario, today){
+  function isoOfDate(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dateFromISO(v){
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((v || '').trim());
+    if(!m) return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return (d.getMonth() === +m[2] - 1 && d.getFullYear() >= 2000) ? d : null;
+  }
+  function fmtUK(d){ return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); }
+  function checkDateRange(fromD, toD){
+    if(!fromD || !toD) return 'Choose both dates.';
+    if(toD < fromD) return 'The "to" date must not be before the "from" date.';
+    if(ymIndex(toD) - ymIndex(fromD) > 23) return 'Choose a period of 24 months or less.';
+    return '';
+  }
+
+  // fromD and toD are whole days, both included. Month columns are cut to the chosen dates.
+  function buildStatement(entries, opening, fromD, toD, scenario, today){
+    const fromIdx = ymIndex(fromD), toIdx = ymIndex(toD);
     const n = toIdx - fromIdx + 1;
     const f = SCENARIO_FACTORS[scenario];
-    const todayIdx = ymIndex(today);
+    const monNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const months = [];
     for(let i = 0; i < n; i++){
-      const idx = fromIdx + i;
-      months.push({idx: idx, label: ymLabel(idx), status: idx < todayIdx ? 'Actual' : (idx === todayIdx ? 'Part actual' : 'Expected')});
+      const idx = fromIdx + i, y = Math.floor(idx / 12), mo = idx % 12;
+      const first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0);
+      const start = first < fromD ? fromD : first, end = last > toD ? toD : last;
+      const partial = start > first || end < last;
+      const label = partial ? (start.getDate() === end.getDate() ? start.getDate() : start.getDate() + '-' + end.getDate()) + ' ' + monNames[mo] + ' ' + y : monNames[mo] + ' ' + y;
+      months.push({idx: idx, label: label, partial: partial, start: start, end: end,
+                   status: end < today ? 'Actual' : (start > today ? 'Expected' : 'Part actual')});
     }
     let startBal = opening;
     const cats = {in: {}, out: {}};
@@ -2609,9 +2617,9 @@
       const actual = d <= today;
       const amt = e.type === 'in' ? e.amount * (actual ? 1 : f.in) : e.amount * (actual ? 1 : f.out);
       const signed = e.type === 'in' ? amt : -amt;
+      if(d < fromD){ startBal += signed; return; }
+      if(d > toD) return;
       const mi = ymIndex(d);
-      if(mi < fromIdx){ startBal += signed; return; }
-      if(mi > toIdx) return;
       const name = e.category || 'Uncategorised';
       if(!cats[e.type][name]) cats[e.type][name] = new Array(n).fill(0);
       cats[e.type][name][mi - fromIdx] += amt;
@@ -2627,7 +2635,8 @@
     for(let i = 0; i < n; i++){ open.push(run); run += net[i]; close.push(run); }
     const sum = a => a.reduce((x, y) => x + y, 0);
     const catRows = type => Object.keys(cats[type]).sort().map(k => ({label: k, values: cats[type][k], total: sum(cats[type][k])}));
-    return {months: months, scenario: scenario, opening: open, closing: close, totalIn: totalIn, totalOut: totalOut, net: net,
+    return {months: months, scenario: scenario, from: fromD, to: toD, rangeLabel: fmtUK(fromD) + ' to ' + fmtUK(toD),
+      opening: open, closing: close, totalIn: totalIn, totalOut: totalOut, net: net,
       inRows: catRows('in'), outRows: catRows('out'), openingStart: startBal, closingEnd: close[n - 1],
       sumIn: sum(totalIn), sumOut: sum(totalOut), used: used.sort((a, b) => a.date - b.date)};
   }
@@ -2649,21 +2658,53 @@
     return rows;
   }
 
-  function setStatementPeriod(kind){
-    const now = new Date(), cur = ymIndex(now);
-    let from = cur, to = cur;
-    if(kind === 'last-3'){ from = cur - 2; }
-    else if(kind === 'next-3'){ to = cur + 2; }
-    else if(kind === 'year'){ from = now.getFullYear() * 12; to = from + 11; }
+  function monthBounds(y, mo){ return [new Date(y, mo, 1), new Date(y, mo + 1, 0)]; }
+  function setDateInputs(fromId, toId, a, b){
+    document.getElementById(fromId).value = isoOfDate(a);
+    document.getElementById(toId).value = isoOfDate(b);
+  }
+  function presetRange(kind){
+    const now = new Date(), y = now.getFullYear(), mo = now.getMonth();
+    let a = new Date(y, mo, 1), b = new Date(y, mo + 1, 0);
+    if(kind === 'last-3') a = new Date(y, mo - 2, 1);
+    else if(kind === 'next-3') b = new Date(y, mo + 3, 0);
+    else if(kind === 'year'){ a = new Date(y, 0, 1); b = new Date(y, 11, 31); }
     else if(kind === 'all'){
-      const idxs = sessionEntries.map(e => parseEntryDate(e.date)).filter(Boolean).map(ymIndex);
-      if(idxs.length){ from = Math.min(cur, ...idxs); to = Math.max(cur + 2, ...idxs); }
-      else to = cur + 2;
-      if(to - from > 23) from = to - 23;
+      const ds = sessionEntries.map(e => parseEntryDate(e.date)).filter(Boolean);
+      if(ds.length){
+        const lo = new Date(Math.min(...ds.map(d => d.getTime()))), hi = new Date(Math.max(...ds.map(d => d.getTime())));
+        a = lo < a ? lo : a;
+        const twoAhead = new Date(y, mo + 3, 0);
+        b = hi > twoAhead ? hi : twoAhead;
+      } else b = new Date(y, mo + 3, 0);
+      if(ymIndex(b) - ymIndex(a) > 23) a = new Date(b.getFullYear(), b.getMonth() - 23, 1);
     }
-    document.getElementById('stmtFrom').value = ymToInput(from);
-    document.getElementById('stmtTo').value = ymToInput(to);
+    return [a, b];
+  }
+  function setStatementPeriod(kind){
+    const r = presetRange(kind);
+    setDateInputs('stmtFrom', 'stmtTo', r[0], r[1]);
     renderStatement();
+  }
+  function statementPickMonth(){
+    const mo = +document.getElementById('stmtMonthPick').value, y = +document.getElementById('stmtYearPick').value;
+    const r = monthBounds(y, mo);
+    setDateInputs('stmtFrom', 'stmtTo', r[0], r[1]);
+    renderStatement();
+  }
+  function statementPickYear(){
+    const y = +document.getElementById('stmtYearPick').value;
+    setDateInputs('stmtFrom', 'stmtTo', new Date(y, 0, 1), new Date(y, 11, 31));
+    renderStatement();
+  }
+  function fillYearPicker(id){
+    const sel = document.getElementById(id);
+    if(!sel || sel.options.length) return;
+    const cy = new Date().getFullYear();
+    const ys = sessionEntries.map(e => parseEntryDate(e.date)).filter(Boolean).map(d => d.getFullYear());
+    const lo = Math.min(cy - 1, ...ys), hi = Math.max(cy + 2, ...ys);
+    for(let y = lo; y <= hi; y++){ const o = document.createElement('option'); o.value = y; o.textContent = y; if(y === cy) o.selected = true; sel.appendChild(o); }
+    const mp = document.getElementById('stmtMonthPick'); if(mp) mp.value = new Date().getMonth();
   }
 
   function renderStatement(){
@@ -2672,43 +2713,41 @@
     if(!stmtReady){
       if(!document.getElementById('stmtFrom')) return;
       stmtReady = true;
+      fillYearPicker('stmtYearPick');
       setStatementPeriod('all');
       return;
     }
-    const fromIdx = ymFromInput(document.getElementById('stmtFrom').value);
-    const toIdx = ymFromInput(document.getElementById('stmtTo').value);
+    const fromD = dateFromISO(document.getElementById('stmtFrom').value);
+    const toD = dateFromISO(document.getElementById('stmtTo').value);
     const err = document.getElementById('stmtError');
-    err.textContent = '';
-    if(fromIdx === null || toIdx === null){ err.textContent = 'Enter both months as year-month, for example 2026-11.'; return; }
-    if(toIdx < fromIdx){ err.textContent = 'The "to" month must not be before the "from" month.'; return; }
-    if(toIdx - fromIdx > 23){ err.textContent = 'Choose a period of 24 months or less.'; return; }
+    err.textContent = checkDateRange(fromD, toD);
+    if(err.textContent) return;
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const st = buildStatement(sessionEntries, openingBalance, fromIdx, toIdx, currentScenario, today);
+    const st = buildStatement(sessionEntries, openingBalance, fromD, toD, currentScenario, today);
     lastStatement = st;
-    const first = st.months[0].label, last = st.months[st.months.length - 1].label;
-    document.getElementById('stmtPeriodLabel').textContent = (first === last ? first : first + ' to ' + last) + ' · ' + scenarioLabel[currentScenario];
+    const first = st.months[0].label;
+    document.getElementById('stmtPeriodLabel').textContent = st.rangeLabel + ' · ' + scenarioLabel[currentScenario];
     document.getElementById('stmtOpen').textContent = money2(st.openingStart);
     document.getElementById('stmtIn').textContent = '+' + fmtExact(st.sumIn);
     document.getElementById('stmtOut').textContent = '−' + fmtExact(st.sumOut);
     document.getElementById('stmtClose').textContent = money2(st.closingEnd);
-    // table
-    const esc = escapeHtml;
-    let html = '<table class="stmt-table"><thead><tr><th>' + esc(first === last ? first : 'Line item') + '</th>' +
-      st.months.map(m => '<th>' + esc(m.label) + '</th>').join('') + (st.months.length > 1 ? '<th>Total</th>' : '') + '</tr></thead><tbody>';
+    const esc = escapeHtml, multi = st.months.length > 1;
+    let html = '<table class="stmt-table"><thead><tr><th>Line item</th>' +
+      st.months.map(m => '<th>' + esc(m.label) + '</th>').join('') + (multi ? '<th>Total</th>' : '') + '</tr></thead><tbody>';
     statementTableRows(st).forEach(r => {
-      const span = st.months.length + (st.months.length > 1 ? 2 : 1);
+      const span = st.months.length + (multi ? 2 : 1);
       if(r.kind === 'sec'){ html += '<tr class="sec"><td colspan="' + span + '">' + esc(r.label) + '</td></tr>'; return; }
       if(r.kind === 'note'){ html += '<tr class="note"><td colspan="' + span + '">' + esc(r.label) + '</td></tr>'; return; }
       if(r.kind === 'status'){
-        html += '<tr class="status"><td>Status</td>' + r.cells.map(c => '<td>' + esc(c) + '</td>').join('') + (st.months.length > 1 ? '<td></td>' : '') + '</tr>';
+        html += '<tr class="status"><td>Status</td>' + r.cells.map(c => '<td>' + esc(c) + '</td>').join('') + (multi ? '<td></td>' : '') + '</tr>';
         return;
       }
       const cell = v => '<td class="' + (v < -0.005 ? 'neg' : '') + '">' + money2(v) + '</td>';
-      html += '<tr class="' + r.kind + '"><td>' + esc(r.label) + '</td>' + r.values.map(cell).join('') + (st.months.length > 1 ? cell(r.total) : '') + '</tr>';
+      html += '<tr class="' + r.kind + '"><td>' + esc(r.label) + '</td>' + r.values.map(cell).join('') + (multi ? cell(r.total) : '') + '</tr>';
     });
     html += '</tbody></table>';
     document.getElementById('stmtTable').innerHTML = html;
-    document.getElementById('stmtNote').textContent = 'Cash basis: money is counted on the date it is received or paid. Dates up to today are actual, later dates are expected and adjusted by the ' +
+    document.getElementById('stmtNote').textContent = 'Only entries dated from ' + fmtUK(fromD) + ' to ' + fmtUK(toD) + ' are included. Earlier entries are in the opening balance. Cash basis: money is counted on the date it is received or paid. Dates up to today are actual, later dates are expected and adjusted by the ' +
       scenarioLabel[currentScenario] + ' scenario. Change the scenario on the Dashboard.' + (openingBalance ? '' : ' No opening balance is set, so balances reflect only the entries you have added.');
     document.getElementById('stmtChart').innerHTML = statementChartSvg(st);
   }
@@ -2743,13 +2782,11 @@
   }
 
   function statementFileStem(st){
-    const a = ymToInput(st.months[0].idx), b = ymToInput(st.months[st.months.length - 1].idx);
-    return 'FlowSight_cash_flow_' + (a === b ? a : a + '_to_' + b);
+    return 'FlowSight_cash_flow_' + isoOfDate(st.from) + '_to_' + isoOfDate(st.to);
   }
   function statementHeader(st){
-    const first = st.months[0].label, last = st.months[st.months.length - 1].label;
     const biz = (document.getElementById('bizName') || {}).value || 'FlowSight';
-    return {biz: biz, period: first === last ? first : first + ' to ' + last, scen: scenarioLabel[st.scenario],
+    return {biz: biz, period: st.rangeLabel, scen: scenarioLabel[st.scenario],
             made: new Date().toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})};
   }
   const STATEMENT_BASIS = 'Cash basis: money is counted on the date it is received or paid. Balance = opening balance + money in - money out. ' +
@@ -2861,6 +2898,49 @@
   }
   function openView(name){ const el = document.querySelector('.nav-item[data-view="' + name + '"]'); if(el) el.click(); }
 
+  // ---- Dashboard "Download data (Excel)": choose the dates first ----
+  function openExportDialog(){
+    const dlg = document.getElementById('exportDialog');
+    if(!dlg) return;
+    fillYearPicker('expYearPick');
+    const r = presetRange('all');
+    setDateInputs('expFrom', 'expTo', r[0], r[1]);
+    document.getElementById('expError').textContent = '';
+    dlg.style.display = 'flex';
+  }
+  function closeExportDialog(){ const dlg = document.getElementById('exportDialog'); if(dlg) dlg.style.display = 'none'; }
+  function exportPreset(kind){ const r = presetRange(kind); setDateInputs('expFrom', 'expTo', r[0], r[1]); document.getElementById('expError').textContent = ''; }
+  function exportPickMonth(){
+    const mo = +document.getElementById('expMonthPick').value, y = +document.getElementById('expYearPick').value;
+    const r = monthBounds(y, mo); setDateInputs('expFrom', 'expTo', r[0], r[1]); document.getElementById('expError').textContent = '';
+  }
+  function exportToExcel(){ openExportDialog(); }
+  function buildDataWorkbook(fromD, toD){
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const st = buildStatement(sessionEntries, openingBalance, fromD, toD, currentScenario, today);
+    const wb = buildStatementWorkbook(st);
+    const forecastRows = [['13-week forecast from this week. It is not limited by the dates chosen for this download.'], [], ['Week', 'Worst case', 'Most likely', 'Best case']];
+    for(let i = 0; i < 13; i++) forecastRows.push([labels[i], forecasts.worst[i], forecasts.likely[i], forecasts.best[i]]);
+    const ws = XLSX.utils.aoa_to_sheet(forecastRows);
+    ws['!cols'] = [{wch: 12}, {wch: 14}, {wch: 14}, {wch: 14}];
+    XLSX.utils.book_append_sheet(wb, ws, 'Forecast (13-week)');
+    return {wb: wb, st: st};
+  }
+  async function downloadDataExcel(){
+    const fromD = dateFromISO(document.getElementById('expFrom').value), toD = dateFromISO(document.getElementById('expTo').value);
+    const err = checkDateRange(fromD, toD);
+    document.getElementById('expError').textContent = err;
+    if(err) return;
+    try {
+      if(typeof XLSX === 'undefined') await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+      const out = buildDataWorkbook(fromD, toD);
+      const biz = ((document.getElementById('bizName') || {}).value || 'FlowSight').replace(/[^a-z0-9]+/gi, '_');
+      XLSX.writeFile(out.wb, biz + '_FlowSight_data_' + isoOfDate(fromD) + '_to_' + isoOfDate(toD) + '.xlsx');
+      closeExportDialog();
+      showToast('Excel file downloaded: ' + out.st.used.length + ' transaction' + (out.st.used.length === 1 ? '' : 's') + ' from ' + fmtUK(fromD) + ' to ' + fmtUK(toD) + '.', 'success');
+    } catch(e){ showToast('Could not create the Excel file. ' + (e.message || '')); }
+  }
+
   // ==================================================================
   // SERVER MODE. Active only when the page is opened with ?api=<server address>
   // (or window.FLOWSIGHT_API is set). Data then lives in the PostgreSQL database
@@ -2880,7 +2960,25 @@
     }
     return 'Something went wrong. Please try again.';
   }
-  async function api(method, path, body, noAuth){
+  // The free host puts the server to sleep after about 15 minutes. Before sending anything, make sure it is awake,
+  // so a tester waits for it instead of seeing an error (and nothing is ever sent twice).
+  var lastServerOk = 0, wakeDelayMs = 6000;
+  async function ensureAwake(notify){
+    if(Date.now() - lastServerOk < 10 * 60 * 1000) return true;
+    notify = notify || showToast;
+    for(let i = 0; i < 12; i++){
+      try {
+        const r = await fetch(API_BASE + '/health');
+        if(r.ok){ lastServerOk = Date.now(); return true; }
+      } catch(e){ /* still asleep */ }
+      if(i === 0) notify('The server is waking up. This can take up to a minute, please wait...');
+      else if(i === 6) notify('Still waking up. Thank you for waiting...');
+      await new Promise(res => setTimeout(res, wakeDelayMs));
+    }
+    return false;   // give up; the request below will report the problem
+  }
+  async function api(method, path, body, noAuth, notify){
+    await ensureAwake(notify);
     const headers = {};
     if(body !== undefined) headers['Content-Type'] = 'application/json';
     if(authToken && !noAuth) headers['Authorization'] = 'Bearer ' + authToken;
@@ -2890,6 +2988,7 @@
     } catch(e){
       throw new ApiError(0, "Can't reach the FlowSight server at " + API_BASE + '. Check that it is running.');
     }
+    lastServerOk = Date.now();
     if(res.status === 204) return null;
     let data = null;
     try { data = await res.json(); } catch(e){ /* no body */ }
@@ -2968,7 +3067,7 @@
 
   async function serverAuth(kind, rawId, pw, bizName, errId){
     try {
-      const r = await api('POST', kind === 'signup' ? '/auth/signup' : '/auth/login', {identifier: rawId, password: pw}, true);
+      const r = await api('POST', kind === 'signup' ? '/auth/signup' : '/auth/login', {identifier: rawId, password: pw}, true, msg => setAuthError(errId, msg));
       authToken = r.access_token;
       sessionStorage.setItem(TOKEN_KEY, authToken); sessionStorage.setItem(USER_KEY, rawId);
       if(kind === 'signup' && bizName && bizName.trim()) await api('PUT', '/business', {name: bizName.trim()});
@@ -3073,6 +3172,7 @@
   }
 
   if(API_MODE){
+    ensureAwake(() => {});   // start waking the server as soon as the page opens
     const banner = document.querySelector('.proto-banner');
     if(banner) banner.textContent = 'Connected to the FlowSight server: your entries are saved to its database and kept between sessions. This is still a prototype, so please do not enter real business or financial information.';
     const sub = document.querySelector('#view-transactions .page-head .sub');
