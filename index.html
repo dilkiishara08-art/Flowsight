@@ -78,7 +78,16 @@
   .ledger-row.head{font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--slate);background:#F1EDE2;}
   .ledger-week{font-family:'IBM Plex Mono',monospace;color:var(--slate);}
   .ledger-bar-track{height:8px;background:#EDE9DC;border-radius:4px;overflow:hidden;}
-  .ledger-bar{height:100%;border-radius:4px;}
+  .ledger-bar{display:block;height:100%;border-radius:4px;}
+  .ledger-row.reg{grid-template-columns:150px repeat(3,minmax(0,1fr)) 90px;}
+  .ledger-row.reg .r{text-align:right;font-family:'IBM Plex Mono',monospace;}
+  .ledger-row.reg .in{color:var(--teal);} .ledger-row.reg .out{color:var(--brick);}
+  .ledger-row.reg.today{background:rgba(31,122,108,0.08);}
+  .ledger-row.reg.bf{background:#F6F3EC;font-style:italic;color:var(--slate);}
+  .ledger-period small{display:block;color:var(--slate);font-size:11px;}
+  .ledger-note{padding:10px 18px;font-size:12px;color:var(--slate);border-top:1px solid var(--line);}
+  .f > label{display:block;margin-bottom:5px;}
+  .f > input,.f > select{width:100%;box-sizing:border-box;}
   .ledger-amount{font-family:'IBM Plex Mono',monospace;text-align:right;font-weight:500;}
   .ledger-tag{font-size:11px;text-align:center;padding:3px 8px;font-family:'IBM Plex Mono',monospace;border-radius:20px;}
 
@@ -273,6 +282,7 @@
     .stat-row{grid-template-columns:1fr;}
     .form-grid-2{grid-template-columns:1fr;}
     .ledger-row{grid-template-columns:70px 1fr 90px;}
+    .ledger-row.reg{grid-template-columns:84px repeat(3,minmax(0,1fr));font-size:11px;gap:6px;}
     .ledger-row .ledger-tag{display:none;}
     .main{padding:22px;border-radius:14px;}
   }
@@ -425,8 +435,7 @@
         <p class="eyebrow" id="dashEyebrow">Cash position — Riverside Wines &amp; Spirits</p>
         <h1>Dashboard</h1>
         <p class="sub">Week commencing 29 Jun 2026</p>
-        <button class="btn secondary" style="margin-top:14px;" onclick="openExportDialog()">⬇ Download data (Excel)</button>
-        <button class="btn secondary" style="margin-top:14px;margin-left:8px;" onclick="openView('statements')">📅 Monthly statement</button>
+        
       </div>
 
       <div class="hero">
@@ -524,8 +533,9 @@
       <div class="chart-section">
         <h2 class="section-title" id="ledgerTitle">Weekly cash register (most likely)</h2>
         <div class="ledger">
-          <div class="ledger-row head"><span>Week</span><span>Position</span><span style="text-align:right;">Balance</span><span style="text-align:center;">Health</span></div>
+          <div class="ledger-row reg head" id="ledgerHead"></div>
           <div id="ledgerBody"></div>
+          <div class="ledger-note" id="ledgerNote"></div>
         </div>
       </div>
 
@@ -644,31 +654,6 @@
     </div>
 
     <!-- AI INSIGHTS -->
-    <div id="exportDialog" style="display:none;position:fixed;inset:0;background:rgba(28,43,57,0.5);z-index:3000;align-items:center;justify-content:center;padding:16px;">
-      <div class="form-card" style="max-width:520px;width:100%;margin:0;">
-        <h2 class="section-title" style="margin-top:0;">Download data (Excel)</h2>
-        <div class="hint" style="margin-bottom:12px;">Choose the dates you need. The file has the monthly cash flow statement for those dates, the transactions in them, and the 13-week forecast.</div>
-        <div class="today-open" style="margin-top:0;">
-          <div class="f"><label for="expFrom">From date</label><input type="date" id="expFrom"></div>
-          <div class="f"><label for="expTo">To date</label><input type="date" id="expTo"></div>
-        </div>
-        <div class="today-open" style="margin:4px 0 0;">
-          <div class="f" style="min-width:140px;"><label for="expMonthPick">Or pick a month</label>
-            <select id="expMonthPick"><option value="0">January</option><option value="1">February</option><option value="2">March</option><option value="3">April</option><option value="4">May</option><option value="5">June</option><option value="6">July</option><option value="7">August</option><option value="8">September</option><option value="9">October</option><option value="10">November</option><option value="11">December</option></select></div>
-          <div class="f" style="min-width:100px;"><label for="expYearPick">Year</label><select id="expYearPick"></select></div>
-          <button class="btn secondary" style="padding:9px 14px;" onclick="exportPickMonth()">Use month</button>
-        </div>
-        <div class="field-error" id="expError" style="display:block;"></div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px;">
-          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('this-month')">This month</button>
-          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('last-3')">Last 3 months</button>
-          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('year')">This year</button>
-          <button class="btn secondary" style="padding:7px 14px;font-size:12px;" onclick="exportPreset('all')">All my entries</button>
-        </div>
-        <div style="display:flex;gap:10px;"><button class="btn" onclick="downloadDataExcel()">⬇ Download Excel</button><button class="btn secondary" onclick="closeExportDialog()">Cancel</button></div>
-      </div>
-    </div>
-
     <div class="view" id="view-statements" style="display:none;">
       <div class="page-head">
         <p class="eyebrow">Reports</p>
@@ -1356,6 +1341,28 @@
 
   let currentScenario = 'likely';
 
+  // Money in and out for each row of the cash register, plus the balance brought forward.
+  function registerData(isDaily, n){
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const f = SCENARIO_FACTORS[currentScenario];
+    const ins = new Array(n).fill(0), outs = new Array(n).fill(0);
+    let bf = openingBalance;
+    let entries = [];
+    try { entries = sessionEntries; } catch(err){ entries = []; }   // not created yet while the page is first drawn
+    entries.forEach(e => {
+      const d = parseEntryDate(e.date) || today;
+      const off = Math.round((d - forecastStart) / 86400000);
+      const actual = d <= today;
+      const amt = e.type === 'in' ? e.amount * (actual ? 1 : f.in) : e.amount * (actual ? 1 : f.out);
+      if(off < 0){ bf += e.type === 'in' ? amt : -amt; return; }
+      const idx = isDaily ? off : Math.floor(off / 7);
+      if(idx >= n) return;
+      if(e.type === 'in') ins[idx] += amt; else outs[idx] += amt;
+    });
+    const tOff = Math.round((today - forecastStart) / 86400000);
+    return {bf: bf, ins: ins, outs: outs, todayIdx: isDaily ? tOff : Math.floor(tOff / 7)};
+  }
+
   function renderScenario(){
     const cfg = PERIODS[currentPeriod];
     const series = getSeries(currentScenario, currentPeriod);
@@ -1386,20 +1393,35 @@
     document.getElementById('ledgerTitle').textContent = `${cfg.ledgerWord} cash register (${scenarioLabel[currentScenario]})`;
     const ledgerBody = document.getElementById('ledgerBody');
     ledgerBody.innerHTML = '';
-    const ledgerMax = Math.max(1000, ...values);
+    const isDaily = cfg.weeks === null;
+    const reg = registerData(isDaily, values.length);
+    document.getElementById('ledgerHead').innerHTML = '<span>' + (isDaily ? 'Day' : 'Week') + '</span><span class="r">Money in</span><span class="r">Money out</span><span class="r">Balance</span><span style="text-align:center;">Health</span>';
+    const dShort = d => d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+    const bfRow = document.createElement('div');
+    bfRow.className = 'ledger-row reg bf';
+    bfRow.innerHTML = '<span>Brought forward</span><span class="r"></span><span class="r"></span><span class="r">' + fmtMoney(reg.bf) + '</span><span></span>';
+    ledgerBody.appendChild(bfRow);
     values.forEach((bal, i) => {
       const h2 = hasData ? healthOf(bal) : 'none';
-      const pct = Math.max(4, Math.min(100, (bal/ledgerMax)*100));
+      const start = new Date(forecastStart); start.setDate(start.getDate() + (isDaily ? i : i * 7));
+      const end = new Date(start); end.setDate(end.getDate() + (isDaily ? 0 : 6));
+      const period = isDaily
+        ? start.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'}) + '<small>' + series.labels[i] + (i === reg.todayIdx ? ' · today' : '') + '</small>'
+        : series.labels[i] + '<small>' + dShort(start) + ' to ' + dShort(end) + (i === reg.todayIdx ? ' · this week' : '') + '</small>';
       const el = document.createElement('div');
-      el.className = 'ledger-row';
+      el.className = 'ledger-row reg' + (i === reg.todayIdx ? ' today' : '');
       el.innerHTML = `
-        <span class="ledger-week">${series.labels[i]}</span>
-        <span class="ledger-bar-track"><span class="ledger-bar" style="width:${pct}%;background:${healthColor[h2]};"></span></span>
+        <span class="ledger-period">${period}</span>
+        <span class="r in">${reg.ins[i] > 0.004 ? '+' + fmtMoney(reg.ins[i]) : '-'}</span>
+        <span class="r out">${reg.outs[i] > 0.004 ? '−' + fmtMoney(reg.outs[i]) : '-'}</span>
         <span class="ledger-amount">${fmtMoney(bal)}</span>
         <span class="ledger-tag" style="background:${healthBg[h2]};color:${healthColor[h2]};">${healthLabel[h2]}</span>
       `;
       ledgerBody.appendChild(el);
     });
+    document.getElementById('ledgerNote').textContent = 'Brought forward is your balance at the start of the first ' + (isDaily ? 'day' : 'week') +
+      ': the opening balance plus everything dated before it. Each row then adds the money in and takes off the money out for that ' + (isDaily ? 'day' : 'week') +
+      '. Dates up to today are actual; later ones are expected and follow the ' + scenarioLabel[currentScenario] + ' scenario.';
     renderInsights();
   }
 
@@ -2897,49 +2919,6 @@
     } catch(e){ showToast('Could not create the PDF. ' + (e.message || '')); }
   }
   function openView(name){ const el = document.querySelector('.nav-item[data-view="' + name + '"]'); if(el) el.click(); }
-
-  // ---- Dashboard "Download data (Excel)": choose the dates first ----
-  function openExportDialog(){
-    const dlg = document.getElementById('exportDialog');
-    if(!dlg) return;
-    fillYearPicker('expYearPick');
-    const r = presetRange('all');
-    setDateInputs('expFrom', 'expTo', r[0], r[1]);
-    document.getElementById('expError').textContent = '';
-    dlg.style.display = 'flex';
-  }
-  function closeExportDialog(){ const dlg = document.getElementById('exportDialog'); if(dlg) dlg.style.display = 'none'; }
-  function exportPreset(kind){ const r = presetRange(kind); setDateInputs('expFrom', 'expTo', r[0], r[1]); document.getElementById('expError').textContent = ''; }
-  function exportPickMonth(){
-    const mo = +document.getElementById('expMonthPick').value, y = +document.getElementById('expYearPick').value;
-    const r = monthBounds(y, mo); setDateInputs('expFrom', 'expTo', r[0], r[1]); document.getElementById('expError').textContent = '';
-  }
-  function exportToExcel(){ openExportDialog(); }
-  function buildDataWorkbook(fromD, toD){
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const st = buildStatement(sessionEntries, openingBalance, fromD, toD, currentScenario, today);
-    const wb = buildStatementWorkbook(st);
-    const forecastRows = [['13-week forecast from this week. It is not limited by the dates chosen for this download.'], [], ['Week', 'Worst case', 'Most likely', 'Best case']];
-    for(let i = 0; i < 13; i++) forecastRows.push([labels[i], forecasts.worst[i], forecasts.likely[i], forecasts.best[i]]);
-    const ws = XLSX.utils.aoa_to_sheet(forecastRows);
-    ws['!cols'] = [{wch: 12}, {wch: 14}, {wch: 14}, {wch: 14}];
-    XLSX.utils.book_append_sheet(wb, ws, 'Forecast (13-week)');
-    return {wb: wb, st: st};
-  }
-  async function downloadDataExcel(){
-    const fromD = dateFromISO(document.getElementById('expFrom').value), toD = dateFromISO(document.getElementById('expTo').value);
-    const err = checkDateRange(fromD, toD);
-    document.getElementById('expError').textContent = err;
-    if(err) return;
-    try {
-      if(typeof XLSX === 'undefined') await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
-      const out = buildDataWorkbook(fromD, toD);
-      const biz = ((document.getElementById('bizName') || {}).value || 'FlowSight').replace(/[^a-z0-9]+/gi, '_');
-      XLSX.writeFile(out.wb, biz + '_FlowSight_data_' + isoOfDate(fromD) + '_to_' + isoOfDate(toD) + '.xlsx');
-      closeExportDialog();
-      showToast('Excel file downloaded: ' + out.st.used.length + ' transaction' + (out.st.used.length === 1 ? '' : 's') + ' from ' + fmtUK(fromD) + ' to ' + fmtUK(toD) + '.', 'success');
-    } catch(e){ showToast('Could not create the Excel file. ' + (e.message || '')); }
-  }
 
   // ==================================================================
   // SERVER MODE. Active only when the page is opened with ?api=<server address>
