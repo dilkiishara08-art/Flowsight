@@ -286,6 +286,17 @@
     .ledger-row .ledger-tag{display:none;}
     .main{padding:22px;border-radius:14px;}
   }
+  /* Easier to read and tap */
+  body{font-size:16px;}
+  input[type=text],input[type=number],input[type=date],select{font-size:16px;padding:12px;}
+  .btn,.auth-btn{min-height:44px;font-size:14px;}
+  .row-btn{width:36px;height:36px;font-size:14px;}
+  .nav-item{padding:16px 24px;font-size:15px;}
+  .hint,.field-error,.auth-hint{font-size:13px;}
+  .info-tip{width:24px;height:24px;font-size:13px;}
+  .legend{font-size:12px;}
+  .entry-row{grid-template-columns:46px 100px 1fr 130px 92px;}
+  @media(max-width:640px){.entry-row{grid-template-columns:30px 82px 1fr 92px 80px;}}
 </style>
 </head>
 <body>
@@ -416,10 +427,10 @@
   <div class="sidebar">
     <div class="brand">flow<span>sight</span></div>
     <div class="nav-item active" data-view="dashboard"><span class="nav-icon">📊</span> Dashboard</div>
-    <div class="nav-item" data-view="statements"><span class="nav-icon">📅</span> Statements</div>
+    <div class="nav-item" data-view="statements"><span class="nav-icon">📅</span> Reports</div>
     <div class="nav-item" data-view="upload"><span class="nav-icon">🧾</span> Upload bill</div>
     <div class="nav-item" data-view="input"><span class="nav-icon">✏️</span> Add transaction</div>
-    <div class="nav-item" data-view="insights"><span class="nav-icon">💡</span> AI insights</div>
+    <div class="nav-item" data-view="insights"><span class="nav-icon">💡</span> Cash outlook</div>
     <div class="nav-item" data-view="settings"><span class="nav-icon">⚙️</span> Settings</div>
     <div class="sidebar-foot">Rolling 13-week cash forecast built from the income and expenses you add. Prototype for testing.
       <div class="sidebar-logout" id="logoutBtn">↩ Log out (<span id="loggedInAsLabel"></span>)</div>
@@ -438,10 +449,19 @@
         
       </div>
 
+      <div class="form-card" id="firstRun" style="display:block;max-width:100%;">
+        <h2 class="section-title" style="margin-top:0;">Start here: 2 simple steps</h2>
+        <ol style="font-size:15px;line-height:1.8;margin:0 0 14px 18px;padding:0;">
+          <li>Click <b>Add transaction</b> and enter money you have received or paid.</li>
+          <li>Come back here to see how much cash you should have over the next 13 weeks.</li>
+        </ol>
+        <button class="btn" onclick="document.querySelector('[data-view=input]').click()">Add my first transaction</button>
+      </div>
+
       <div class="hero">
         <div class="hero-figure">
-          <div class="label" id="heroLabel">Forecast closing balance, 13 weeks (most likely)</div>
-          <div class="amount" id="heroAmount">£8,420</div>
+          <div class="label" id="heroLabel">Cash you are expected to have in 13 weeks</div>
+          <div class="amount" id="heroAmount">£0</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="hero-status" id="heroStatus">Add income and expenses to start your forecast</div>
@@ -451,19 +471,42 @@
 
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:28px;">
         <div class="scenario-toggle" id="scenarioToggle" style="margin-bottom:0;">
-          <button class="scenario-btn" data-scenario="worst">Worst case</button>
-          <button class="scenario-btn active" data-scenario="likely">Most likely</button>
-          <button class="scenario-btn" data-scenario="best">Best case</button>
+          <button class="scenario-btn" data-scenario="worst">Cautious</button>
+          <button class="scenario-btn active" data-scenario="likely">Expected</button>
+          <button class="scenario-btn" data-scenario="best">Optimistic</button>
         </div>
-        <span class="info-tip" tabindex="0" data-tip="These scenarios apply simple assumptions to the income and expenses you enter. Worst case: income 15% lower and costs 10% higher. Best case: income 10% higher and costs 5% lower. It shows a range of outcomes, not just one number.">?</span>
+        <span class="info-tip" tabindex="0" data-tip="These scenarios apply simple assumptions to the income and expenses you enter. Cautious: income 15% lower and costs 10% higher. Optimistic: income 10% higher and costs 5% lower. It shows a range of outcomes, not just one number.">?</span>
       </div>
 
       <div class="hint" id="adjNote" style="display:none;margin:-14px 0 22px 0;"></div>
 
+      <details class="basis" id="moreOptions" style="margin:-8px 0 24px 0;">
+        <summary>More options (time period, cash you started with)</summary>
+        <div class="hint" style="margin:12px 0 6px;">Time period shown in the chart and the cash register</div>
+        <div class="period-toggle" id="periodToggle">
+          <button class="period-btn" data-period="daily">Daily</button>
+          <button class="period-btn active" data-period="weekly">Weekly</button>
+          <button class="period-btn" data-period="30">30 days</button>
+          <button class="period-btn" data-period="60">60 days</button>
+          <button class="period-btn" data-period="90">90 days</button>
+        </div>
+        <div style="margin-top:6px;">
+        <div class="today-open">
+          <div class="f">
+            <label for="openingBalanceInput">Cash you started with</label>
+            <input type="number" id="openingBalanceInput" step="0.01" placeholder="0.00">
+          </div>
+          <button class="btn secondary" style="padding:9px 16px;" onclick="setOpeningBalance()">Save</button>
+        </div>
+        <div class="hint">The cash you held before your first entry, for example your bank balance when you started recording. Without it, balances only reflect the transactions you have entered.</div>
+        </div>
+      </details>
+
+
       <div class="stat-row">
-        <div class="stat"><div class="label">Balance today (actual)</div><div class="val" id="statBalance">£14,260</div></div>
-        <div class="stat"><div class="label">Avg weekly inflow</div><div class="val pos" id="statInflow">+£3,180</div></div>
-        <div class="stat"><div class="label">Avg weekly outflow</div><div class="val neg" id="statOutflow">−£3,640</div></div>
+        <div class="stat"><div class="label">Cash you have today</div><div class="val" id="statBalance">£0</div></div>
+        <div class="stat"><div class="label">Money in each week (average)</div><div class="val pos" id="statInflow">£0</div></div>
+        <div class="stat"><div class="label">Money out each week (average)</div><div class="val neg" id="statOutflow">£0</div></div>
       </div>
 
       <div class="chart-section" id="todayCard">
@@ -476,37 +519,22 @@
         </div>
         <div class="hint" id="todayNote"></div>
         <div class="today-list" id="todayList"></div>
-        <div class="today-open">
-          <div class="f">
-            <label for="openingBalanceInput">Opening balance</label>
-            <input type="number" id="openingBalanceInput" step="0.01" placeholder="0.00">
-          </div>
-          <button class="btn secondary" style="padding:9px 16px;" onclick="setOpeningBalance()">Set opening balance</button>
-        </div>
-        <div class="hint">The cash you held before your first entry, for example your bank balance when you started recording. Without it, balances only reflect the transactions you have entered.</div>
         <details class="basis">
           <summary>How is this calculated?</summary>
           <ul>
-            <li><b>Cash basis.</b> Money is counted on the date it is received or paid, not when a sale is made or a bill is issued.</li>
-            <li><b>Your entries only.</b> Every figure comes from the transactions you add, upload or import, plus the opening balance. There is no bank feed in this prototype.</li>
-            <li><b>Balance on any day</b> = opening balance + money in − money out, for transactions dated on or before that day.</li>
+            <li><b>Counted on the day money moves.</b> Money is counted on the day you receive or pay it.</li>
+            <li><b>Your entries only.</b> Every figure comes from the transactions you add, upload or import, plus the cash you started with. There is no bank feed in this prototype.</li>
+            <li><b>Cash on any day</b> = cash you started with + money in − money out, for transactions dated on or before that day.</li>
             <li><b>Actual or forecast.</b> Transactions dated today or earlier are treated as actual. Later dates are expected and form the forecast. A transaction with no date is treated as already happened.</li>
             <li><b>Weeks and days.</b> Weeks run Monday to Sunday from the Monday of this week, for 13 weeks. The daily view covers the first 14 days from that Monday. Transactions after week 13 are kept but not in the forecast.</li>
-            <li><b>Scenarios.</b> They adjust upcoming transactions only, never actual ones. Worst case: money in 15% lower and money out 10% higher. Best case: money in 10% higher and money out 5% lower.</li>
-            <li><b>Health status.</b> Critical below your alert level (<span id="basisThresh">£500</span>), Watch below 2.5 times that level, Healthy above it.</li>
+            <li><b>Scenarios.</b> They adjust upcoming transactions only, never actual ones. Cautious: money in 15% lower and money out 10% higher. Optimistic: money in 10% higher and money out 5% lower.</li>
+            <li><b>Cash level.</b> Low below your alert level (<span id="basisThresh">£500</span>), Getting low below 2.5 times that level, OK above it.</li>
           </ul>
         </details>
       </div>
 
       <div class="chart-section">
         <h2 class="section-title" id="chartSectionTitle">Forecast — 13 weeks</h2>
-        <div class="period-toggle" id="periodToggle">
-          <button class="period-btn" data-period="daily">Daily</button>
-          <button class="period-btn active" data-period="weekly">Weekly</button>
-          <button class="period-btn" data-period="30">30 days</button>
-          <button class="period-btn" data-period="60">60 days</button>
-          <button class="period-btn" data-period="90">90 days</button>
-        </div>
         <div class="chart-wrap">
           <svg id="forecastChart" viewBox="0 0 860 220" width="100%" style="display:block;font-family:'IBM Plex Mono',monospace;">
             <line x1="40" y1="190" x2="840" y2="190" stroke="#DAD4C4" stroke-width="1"/>
@@ -523,9 +551,9 @@
             <polyline id="lineBest" fill="none" stroke="#C97A3D" stroke-width="1.5" stroke-dasharray="4,3" points=""/>
           </svg>
           <div class="legend">
-            <span><span class="sw" style="background:#A23E34;"></span>Worst case</span>
-            <span><span class="sw" style="background:#1F7A6C;"></span>Most likely</span>
-            <span><span class="sw" style="background:#C97A3D;"></span>Best case</span>
+            <span><span class="sw" style="background:#A23E34;"></span>Cautious</span>
+            <span><span class="sw" style="background:#1F7A6C;"></span>Expected</span>
+            <span><span class="sw" style="background:#C97A3D;"></span>Optimistic</span>
           </div>
         </div>
       </div>
@@ -557,7 +585,7 @@
         <input type="file" id="billFileInput" accept="image/*,.pdf,.xlsx,.xls,.xlsm,.csv">
         <div class="dz-icon">[⇧]</div>
         <div class="dz-title">Drop a bill here, or click to choose a file</div>
-        <div class="dz-sub">PDF, photo (JPG, PNG) or Excel (.xlsx, .xls, .csv). The file is read in your browser (needs internet the first time to load the reader).</div>
+        <div class="dz-sub">PDF, photo (JPG, PNG) or Excel (.xlsx, .xls, .csv). Works best with a clear photo or PDF.</div>
         <div class="dz-sub" style="margin-top:8px;"><a href="#" onclick="event.stopPropagation();loadDemoBill();return false;" style="color:var(--teal);">Or try a demo bill</a></div>
       </div>
 
@@ -584,7 +612,7 @@
         <div class="form-grid-2">
           <div class="form-row">
             <label for="txDesc">Description</label>
-            <input type="text" id="txDesc" placeholder="e.g. Till takings — w/e 4 Jul">
+            <input type="text" id="txDesc" placeholder="e.g. Shop sales this week">
             <div class="field-error" id="txDescError"></div>
           </div>
           <div class="form-row">
@@ -604,7 +632,7 @@
           <div class="form-row">
             <label for="txDate">Date (paid or expected)</label>
             <input type="date" id="txDate">
-            <div class="hint">Leave blank only if it has already happened. A blank date is saved as today.</div>
+            <div class="hint">Pick the day the money moves. If you leave it blank, today's date is used.</div>
           </div>
         </div>
         <div class="form-row">
@@ -699,11 +727,11 @@
     <div class="view" id="view-insights" style="display:none;">
       <div class="page-head">
         <p class="eyebrow">Forecast intelligence</p>
-        <h1>AI insights</h1>
+        <h1>Cash outlook</h1>
         <p class="sub">An automated read of your 30/60/90-day cash position, using the scenario currently selected on your Dashboard.</p>
       </div>
 
-      <div class="ai-banner"><span class="ai-badge">DEMO</span>These insights are generated in this browser from simple rules applied to your forecast data, to demonstrate how an AI recommendation engine could work inside FlowSight. No external AI service is called in this prototype.</div>
+      <div class="ai-banner">These notes are created automatically from the entries you add. They are a guide, not financial advice.</div>
 
       <div class="insight-summary">
         <div class="is-label">Recommended action</div>
@@ -748,12 +776,7 @@
           </select>
           <div class="hint">Changes the currency symbol shown across the whole prototype. Figures stay the same number — this doesn't convert between currencies.</div>
         </div>
-        <div class="form-row">
-          <label for="bizBank">Connected bank balance</label>
-          <input type="text" id="bizBank" value="£14,260.00" disabled style="opacity:0.6;">
-          <div class="hint">Open banking connection — read only in this prototype.</div>
-        </div>
-      </div>
+              </div>
 
       <div class="form-card" id="passwordCard" style="display:none;">
         <h2 class="section-title" style="margin-bottom:18px;">Change password</h2>
@@ -780,19 +803,7 @@
 
       <div class="form-card">
         <h2 class="section-title" style="margin-bottom:4px;">Forecast preferences</h2>
-        <div class="toggle-row">
-          <div><div class="t-label">Low cash alerts</div><div class="t-sub">Notify when forecast balance drops below threshold</div></div>
-          <div class="switch on" onclick="this.classList.toggle('on')"><div class="dot"></div></div>
-        </div>
-        <div class="toggle-row">
-          <div><div class="t-label">Weekly summary email</div><div class="t-sub">Sunday evening forecast digest</div></div>
-          <div class="switch on" onclick="this.classList.toggle('on')"><div class="dot"></div></div>
-        </div>
-        <div class="toggle-row">
-          <div><div class="t-label">Show best-case scenario by default</div><div class="t-sub">Pre-select best case on dashboard load</div></div>
-          <div class="switch" onclick="this.classList.toggle('on')"><div class="dot"></div></div>
-        </div>
-        <div class="form-row" style="margin-top:18px;">
+                                <div class="form-row" style="margin-top:18px;">
           <label for="thresh">Low balance threshold (<span id="currSymThresh">£</span>)</label>
           <input type="number" id="thresh" value="500">
           <div class="field-error" id="threshError"></div>
@@ -802,7 +813,7 @@
 
       <div style="display:flex;gap:10px;">
         <button class="btn" onclick="saveSettings()">Save settings</button>
-        <button class="btn secondary">Cancel</button>
+        <button class="btn secondary" onclick="document.querySelector('[data-view=dashboard]').click()">Cancel</button>
       </div>
     </div>
 
@@ -1224,6 +1235,10 @@
     }
     renderStats();
     renderToday();
+    let entryCount = 0;
+    try { entryCount = sessionEntries.length; } catch(err){ entryCount = 0; }   // not created yet while the page is first drawn
+    const fr = document.getElementById('firstRun');
+    if(fr) fr.style.display = entryCount === 0 ? 'block' : 'none';
   }
 
   function money2(n){ return (n < 0 ? '−' : '') + fmtExact(Math.abs(n)); }
@@ -1241,7 +1256,7 @@
     if(ti.upcomingCount) parts.push(ti.upcomingCount + ' upcoming, forecast only');
     if(ti.nextCount) parts.push('next 7 days: ' + fmtExact(ti.nextIn) + ' expected in, ' + fmtExact(ti.nextOut) + ' expected out');
     let note = parts.join('. ') + '.';
-    if(!openingBalance) note += ' No opening balance is set, so this is not your bank balance.';
+    if(!openingBalance) note += ' No starting cash is set, so this is not your bank balance.';
     set('todayNote', note);
     const list = document.getElementById('todayList');
     if(list){
@@ -1256,12 +1271,12 @@
     const inp = document.getElementById('openingBalanceInput');
     const raw = inp.value.trim();
     const v = raw === '' ? 0 : parseFloat(raw);
-    if(isNaN(v)){ showToast('Enter the opening balance as a number.'); return; }
-    if(API_MODE){ return serverSetBusiness({opening_balance: (Math.round(v * 100) / 100).toFixed(2)}, 'Opening balance set to ' + money2(Math.round(v * 100) / 100) + '.'); }
+    if(isNaN(v)){ showToast('Enter the cash you started with as a number.'); return; }
+    if(API_MODE){ return serverSetBusiness({opening_balance: (Math.round(v * 100) / 100).toFixed(2)}, 'Cash you started with is now ' + money2(Math.round(v * 100) / 100) + '.'); }
     openingBalance = Math.round(v * 100) / 100;
     applyEntriesToForecast();
     saveState();
-    showToast('Opening balance set to ' + money2(openingBalance) + '.', 'success');
+    showToast('Cash you started with is now ' + money2(openingBalance) + '.', 'success');
   }
   function applyEntriesToForecast(){
     recomputeForecasts();
@@ -1291,8 +1306,8 @@
 
   const healthColor = {ok:'#1F7A6C', warn:'#C97A3D', danger:'#A23E34', none:'#5B6670'};
   const healthBg = {ok:'var(--teal-bg)', warn:'var(--amber-bg)', danger:'var(--brick-bg)', none:'#ECE8DC'};
-  const healthLabel = {ok:'Healthy', warn:'Watch', danger:'Critical', none:'No data'};
-  const scenarioLabel = {worst:'worst case', likely:'most likely', best:'best case'};
+  const healthLabel = {ok:'OK', warn:'Getting low', danger:'Low', none:'No data'};
+  const scenarioLabel = {worst:'cautious', likely:'expected', best:'optimistic'};
 
   function healthOf(bal){
     if(bal < threshold) return 'danger';
@@ -1372,7 +1387,7 @@
     const heroAmount = document.getElementById('heroAmount');
     heroAmount.textContent = fmtMoney(closing);
     heroAmount.style.color = hasData ? healthColor[h] : healthColor.none;
-    document.getElementById('heroLabel').textContent = `Forecast closing balance, ${cfg.heroLabel} (${scenarioLabel[currentScenario]})`;
+    document.getElementById('heroLabel').textContent = `Cash you are expected to have in ${cfg.heroLabel.replace('~', 'about ')}` + (currentScenario === 'likely' ? '' : ` (${scenarioLabel[currentScenario]} view)`);
 
     const runwayIdx = values.findIndex(v => v < threshold);
     const heroStatus = document.getElementById('heroStatus');
@@ -1452,9 +1467,9 @@
   ];
 
   function insightText(health){
-    if(health === 'danger') return 'Projected to dip below your low-balance threshold. Consider arranging short-term overdraft cover, or holding back a non-essential stock order until takings catch up.';
-    if(health === 'warn') return 'Trending close to your threshold. Worth keeping an eye on upcoming wholesaler payments and any discretionary spend in this window.';
-    return 'Projected to stay comfortably above your threshold. Could be a good window to reinvest surplus in stock ahead of a busy period.';
+    if(health === 'danger') return 'Your cash may run low in this period. Consider delaying a non-essential payment or arranging short-term cover.';
+    if(health === 'warn') return 'Your cash is getting close to your alert level. Keep an eye on upcoming payments.';
+    return 'Your cash looks comfortable in this period.';
   }
 
   function renderInsights(){
@@ -3160,6 +3175,11 @@
     const authSub = document.getElementById('authSub');
     if(authSub) authSub.textContent = 'Sign in or create an account. Your data is saved to the FlowSight server.';
   }
+
+  document.querySelectorAll('.info-tip').forEach(t => {
+    if(!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '0');
+    t.addEventListener('click', e => { e.stopPropagation(); t.focus(); });   // makes the help tips work on touch screens
+  });
 
   // FlowSight prototype — built by Dilki Ishara, University of Chester MSc FinTech & Business Analytics. you will never win unless you try. 
   initCombo('txCategory', 'txType');
